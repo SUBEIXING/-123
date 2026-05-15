@@ -50,7 +50,6 @@ gym-microservices/*/hs_err_pid*.log
 
 # ========== 全局排除 ==========
 node_modules/
-src/
 uploads/
 .uploads/
 HELP.md

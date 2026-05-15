@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hxx.gym.user.mapper.BodyDataMapper">
+    <resultMap id="bodyDataMap" type="com.hxx.gym.user.entity.BodyData">
+        <id column="id" property="id"/>
+        <result column="user_id" property="userId"/>
+        <result column="weight" property="weight"/>
+        <result column="height" property="height"/>
+        <result column="body_fat_rate" property="bodyFatRate"/>
+        <result column="muscle_mass" property="muscleMass"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+    <select id="findByUserId" resultMap="bodyDataMap">
+        SELECT * FROM body_data WHERE user_id = #{userId} ORDER BY create_time DESC
+    </select>
+    <select id="findLatestByUserId" resultMap="bodyDataMap">
+        SELECT * FROM body_data WHERE user_id = #{userId} ORDER BY create_time DESC LIMIT 1
+    </select>
+</mapper>

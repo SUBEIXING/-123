@@ -1,0 +1,151 @@
+server:
+  port: 8082
+
+spring:
+  config:
+    import: optional:nacos:gym-gateway.yaml
+
+  main:
+    web-application-type: reactive
+
+  application:
+    name: gym-gateway
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 127.0.0.1:8848
+      config:
+        server-addr: 127.0.0.1:8848
+        file-extension: yaml
+    gateway:
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true
+      globalcors:
+        corsConfigurations:
+          '[/**]':
+            allowedOriginPatterns: "*"
+            allowedMethods: "*"
+            allowedHeaders: "*"
+            allowCredentials: true
+      default-filters:
+        - DedupeResponseHeader=Access-Control-Allow-Origin, RETAIN_FIRST
+        - DedupeResponseHeader=Access-Control-Allow-Credentials, RETAIN_FIRST
+        - DedupeResponseHeader=Access-Control-Allow-Methods, RETAIN_FIRST
+        - DedupeResponseHeader=Access-Control-Allow-Headers, RETAIN_FIRST
+      routes:
+        - id: gym-training-service-multimedia
+          uri: lb://gym-training-service
+          predicates:
+            - Path=/api/multimedia/**
+          filters:
+            - StripPrefix=1
+        - id: gym-user-service
+          uri: lb://gym-user-service
+          predicates:
+            - Path=/api/user/**
+          filters:
+            - StripPrefix=2
+        - id: gym-user-service-admin
+          uri: lb://gym-user-service
+          predicates:
+            - Path=/admin/**
+          filters:
+            - StripPrefix=0
+        - id: gym-user-service-fitness-goal
+          uri: lb://gym-user-service
+          predicates:
+            - Path=/api/fitness-goal/**
+          filters:
+            - StripPrefix=1
+        - id: gym-user-service-fitness-goal-alt
+          uri: lb://gym-user-service
+          predicates:
+            - Path=/fitness-goal/**
+          filters:
+            - StripPrefix=0
+        - id: gym-user-service-achievement
+          uri: lb://gym-user-service
+          predicates:
+            - Path=/api/achievement/**
+          filters:
+            - StripPrefix=1
+        - id: gym-training-service
+          uri: lb://gym-training-service
+          predicates:
+            - Path=/api/training/**
+          filters:
+            - StripPrefix=2
+        - id: gym-diet-service-nutrition
+          uri: lb://gym-diet-service
+          predicates:
+            - Path=/api/nutrition/**
+        - id: gym-diet-service
+          uri: lb://gym-diet-service
+          predicates:
+            - Path=/api/diet/**
+          filters:
+            - StripPrefix=2
+        - id: gym-diet-service-advice
+          uri: lb://gym-diet-service
+          predicates:
+            - Path=/api/dietary-advice/**
+          filters:
+            - StripPrefix=1
+            - RewritePath=/dietary-advice/?(?<segment>.*), /advice/${segment}
+        - id: gym-diet-service-records
+          uri: lb://gym-diet-service
+          predicates:
+            - Path=/api/dietary-records/**
+          filters:
+            - StripPrefix=1
+            - RewritePath=/dietary-records/?(?<segment>.*), /record/${segment}
+        - id: gym-diet-service-preferences
+          uri: lb://gym-diet-service
+          predicates:
+            - Path=/api/dietary-preferences/**
+          filters:
+            - StripPrefix=1
+            - RewritePath=/dietary-preferences/?(?<segment>.*), /preference/${segment}
+        - id: gym-diet-service-analysis
+          uri: lb://gym-diet-service
+          predicates:
+            - Path=/api/dietary-analysis/**
+          filters:
+            - StripPrefix=1
+            - RewritePath=/dietary-analysis/?(?<segment>.*), /analysis/${segment}
+        - id: gym-diet-service-coach
+          uri: lb://gym-diet-service
+          predicates:
+            - Path=/api/coach/diet/**
+          filters:
+            - StripPrefix=2
+        - id: gym-ai-service
+          uri: lb://gym-ai-service
+          predicates:
+            - Path=/api/ai/**
+          filters:
+            - StripPrefix=2
+        - id: gym-training-service-websocket
+          uri: lb://gym-training-service
+          predicates:
+            - Path=/ws/**
+          filters:
+            - StripPrefix=0
+      # 配置WebSocket超时时间
+      httpclient:
+        connect-timeout: 10000
+        response-timeout: 60000
+        # 配置WebSocket支持
+        websocket:
+          enabled: true
+
+# 配置负载均衡策略
+gym-training-service:
+  ribbon:
+    NFLoadBalancerRuleClassName: com.netflix.loadbalancer.RandomRule
+
+gym-user-service:
+  ribbon:
+    NFLoadBalancerRuleClassName: com.netflix.loadbalancer.RandomRule

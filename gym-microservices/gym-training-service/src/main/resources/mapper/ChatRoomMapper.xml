@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hxx.gym.training.mapper.ChatRoomMapper">
+    <select id="getRoomsByUserId" parameterType="java.lang.Integer" resultType="com.hxx.gym.training.entity.ChatRoom">
+        SELECT cr.id, cr.room_name, cr.room_type, cr.creator_id, cr.create_time, cr.update_time, cr.status
+        FROM chat_room cr
+        JOIN chat_room_member crm ON cr.id = crm.room_id
+        WHERE crm.user_id = #{userId}
+        AND cr.status = 'ACTIVE'
+        AND crm.status = 'ACTIVE'
+    </select>
+
+    <delete id="deleteRoom" parameterType="java.lang.Integer">
+        UPDATE chat_room
+        SET status = 'INACTIVE'
+        WHERE id = #{id}
+    </delete>
+</mapper>

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hxx.gym.training.mapper.TrainingRecordMapper">
+    <resultMap id="trainingRecordMap" type="com.hxx.gym.training.entity.TrainingRecord">
+        <id column="id" property="id"/>
+        <result column="user_id" property="userId"/>
+        <result column="plan_id" property="planId"/>
+        <result column="exercise_date" property="exerciseDate"/>
+        <result column="duration" property="duration"/>
+        <result column="intensity" property="intensity"/>
+        <result column="completion_rate" property="completionRate"/>
+        <result column="notes" property="notes"/>
+        <result column="create_time" property="createTime"/>
+        <result column="calories_burned" property="caloriesBurned"/>
+        <result column="feeling" property="feeling"/>
+        <result column="training_type" property="trainingType"/>
+    </resultMap>
+    <select id="findByUserId" resultMap="trainingRecordMap">
+        SELECT * FROM training_record WHERE user_id = #{userId} ORDER BY exercise_date DESC
+    </select>
+    <select id="findByUserIdAndDate" resultMap="trainingRecordMap">
+        SELECT * FROM training_record WHERE user_id = #{userId} AND DATE(exercise_date) = #{date} ORDER BY exercise_date DESC
+    </select>
+    <select id="findByUserIdAndDateRange" resultMap="trainingRecordMap">
+        SELECT * FROM training_record WHERE user_id = #{userId} AND DATE(exercise_date) BETWEEN DATE(#{startDate}) AND DATE(#{endDate}) ORDER BY exercise_date DESC
+    </select>
+</mapper>

@@ -1,0 +1,18 @@
+server:
+  port: 8401
+
+spring:
+  config.import: nacos:gym-ai-service
+  application:
+    name: gym-ai-service
+  cloud:
+    nacos:
+      server-addr: 127.0.0.1:8848
+      config:
+        import-check:
+          enabled: false
+
+# 智能体API配置
+qwen:
+  api-url: https://x7tjqyk9wv.coze.site/stream_run
+  api-key: eyJhbGciOiJSUzI1NiIsImtpZCI6ImE1NjEyMTQzLTBlNWQtNGU4NC1hZjY4LWZjMTRhOWJkN2YyNiJ9.eyJpc3MiOiJodHRwczovL2FwaS5jb3plLmNuIiwiYXVkIjpbIkR1MFIwWm5yOXVuT1g3SlQxbE1reGV3empwUzZCS0ZpIl0sImV4cCI6ODIxMDI2Njg3Njc5OSwiaWF0IjoxNzc2MDgxMzMyLCJzdWIiOiJzcGlmZmU6Ly9hcGkuY296ZS5jbi93b3JrbG9hZF9pZGVudGl0eS9pZDo3NjI4MjA0Nzk4OTI3NDM3ODc2Iiwic3JjIjoiaW5ib3VuZF9hdXRoX2FjY2Vzc190b2tlbl9pZDo3NjI4MjExMjM5MDQyMTU0NTM2In0.s7sSk-BeS_m7ON4KAFbpOY4B_RLe-pJwDDuS7YDyq6btr6BCm-iRNh3kboVwSbdFTueM6aOIU0Q164QdV1bfmsettuIO-iOctngNf3lBXaO6zeeZN62_FVTI_CBeWXAHLjJ8ci5vQcq4Xz45CKdNB_P2rXHt_arycDq66DOZ9XdD8AmR66RhdLTV759ugkvCYIDy1ywFJfbSY-K9lETuFLMLDbabztHHyeCGl7JIVjo3D2rWZNHR82P_rQ7alHWg4z2GR5ZtYjsHc2zTvCbQwRVAXUEW0IefTuQZx7bENRrlEyeCEiBcZ4UXYedp9Ffmi5kytmCerCgzPWEkr0f4uw

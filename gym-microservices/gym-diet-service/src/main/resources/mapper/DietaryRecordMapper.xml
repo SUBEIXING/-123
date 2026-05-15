@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hxx.gym.diet.mapper.DietaryRecordMapper">
+    <select id="findByUserId" resultType="com.hxx.gym.diet.entity.DietaryRecord">
+        SELECT * FROM dietary_record WHERE user_id = #{userId} ORDER BY record_date DESC
+    </select>
+    <select id="findByUserIdAndDate" resultType="com.hxx.gym.diet.entity.DietaryRecord">
+        SELECT * FROM dietary_record WHERE user_id = #{userId} AND DATE(record_date) = #{date} ORDER BY record_date DESC
+    </select>
+    <select id="findByUserIdAndDateRange" resultType="com.hxx.gym.diet.entity.DietaryRecord">
+        SELECT * FROM dietary_record WHERE user_id = #{userId} AND DATE(record_date) BETWEEN DATE(#{startDate}) AND DATE(#{endDate}) ORDER BY record_date DESC
+    </select>
+</mapper>

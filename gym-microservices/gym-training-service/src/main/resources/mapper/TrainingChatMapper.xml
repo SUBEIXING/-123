@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hxx.gym.training.mapper.TrainingChatMapper">
+    <select id="getChatsByUserId" parameterType="java.lang.Long" resultType="com.hxx.gym.training.entity.TrainingChat">
+        SELECT id, user_id, message, sender_type, send_time, status
+        FROM training_chat
+        WHERE user_id = #{userId}
+        ORDER BY send_time ASC
+    </select>
+
+    <update id="updateStatus">
+        UPDATE training_chat
+        SET status = #{status}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteByUserId" parameterType="java.lang.Long">
+        DELETE FROM training_chat
+        WHERE user_id = #{userId}
+    </delete>
+</mapper>

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hxx.gym.training.mapper.TrainingPlanMapper">
+    <select id="findByUserId" resultType="com.hxx.gym.training.entity.TrainingPlan">
+        SELECT * FROM training_plan WHERE user_id = #{userId} ORDER BY create_time DESC
+    </select>
+    <select id="findCurrentByUserId" resultType="com.hxx.gym.training.entity.TrainingPlan">
+        SELECT * FROM training_plan WHERE user_id = #{userId} AND status = 'ACTIVE' ORDER BY create_time DESC LIMIT 1
+    </select>
+
+    <select id="searchByUserIdAndKeyword" resultType="com.hxx.gym.training.entity.TrainingPlan">
+        SELECT * FROM training_plan WHERE user_id = #{userId}
+        <if test="keyword != null and keyword != ''">
+            AND plan_name LIKE CONCAT('%', #{keyword}, '%')
+        </if>
+        ORDER BY create_time DESC
+    </select>
+    
+    <select id="findByTrainerId" resultType="com.hxx.gym.training.entity.TrainingPlan">
+        SELECT tp.* FROM training_plan tp
+        JOIN user u ON tp.user_id = u.id
+        WHERE u.trainer_id = #{trainerId}
+        ORDER BY tp.create_time DESC
+    </select>
+    
+    <select id="searchByTrainerIdAndKeyword" resultType="com.hxx.gym.training.entity.TrainingPlan">
+        SELECT tp.* FROM training_plan tp
+        JOIN user u ON tp.user_id = u.id
+        WHERE u.trainer_id = #{trainerId}
+        <if test="keyword != null and keyword != ''">
+            AND tp.plan_name LIKE CONCAT('%', #{keyword}, '%')
+        </if>
+        ORDER BY tp.create_time DESC
+    </select>
+</mapper>

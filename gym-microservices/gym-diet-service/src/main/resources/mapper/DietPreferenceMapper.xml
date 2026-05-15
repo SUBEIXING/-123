@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hxx.gym.diet.mapper.DietPreferenceMapper">
+    <select id="findByUserId" resultType="com.hxx.gym.diet.entity.DietPreference">
+        SELECT * FROM diet_preference WHERE user_id = #{userId} LIMIT 1
+    </select>
+</mapper>
