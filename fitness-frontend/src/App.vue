@@ -1,8 +1,11 @@
 <script setup lang="ts">
 // App.vue 作为路由容器
+import ClickSpark from './components/ClickSpark.vue'
 </script>
 
 <template>
+  <!-- 全局点击火花效果 -->
+  <ClickSpark sparkColor="#7C6FF7" :sparkCount="6" :duration="400" />
   <!-- 路由视图，所有页面都会渲染到这里 -->
   <router-view />
 </template>
@@ -16,10 +19,10 @@
 }
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-family: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-size: 14px;
-  color: #333;
-  background-color: #f5f7fa;
+  color: var(--text-primary);
+  background-color: var(--background-primary);
 }
 
 .el-container {

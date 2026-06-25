@@ -105,7 +105,7 @@ const closeDialog = () => {
 const saveStudent = async () => {
   if (!currentStudent.value) { ElMessage.warning('请选择一个学员'); return }
   try {
-    await put(`/api/user/${currentStudent.value.id}`, form.value)
+    await put('/api/user', { ...form.value, id: currentStudent.value.id })
     ElMessage.success('保存成功')
     closeDialog()
     getStudents()
@@ -314,7 +314,7 @@ onMounted(() => { getStudents() })
           <el-button type="warning" size="small" @click="openStudentDialog(scope.row, '编辑学员信息')">编辑</el-button>
           <el-button type="success" size="small" @click="openBodyData(scope.row)">身体数据</el-button>
           <el-button type="info" size="small" @click="openDietary(scope.row)">饮食偏好</el-button>
-          <el-button size="small" style="background:#ff6b35;border-color:#ff6b35;color:white" @click="openNutritionPlan(scope.row)">饮食计划</el-button>
+          <el-button size="small" style="background:#7C6FF7;border-color:#7C6FF7;color:white" @click="openNutritionPlan(scope.row)">饮食计划</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -472,11 +472,11 @@ onMounted(() => { getStudents() })
           <h4 style="margin:16px 0 12px;">每日饮食安排</h4>
           <div v-if="planDetails.length > 0">
             <div v-for="day in 7" :key="day" style="margin-bottom:16px;">
-              <h5 style="margin:0 0 8px;color:#ff6b35;">{{ getDayName(day) }}</h5>
+              <h5 style="margin:0 0 8px;color:#7C6FF7;">{{ getDayName(day) }}</h5>
               <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">
                 <div v-for="detail in planDetails.filter(d => d.dayOfWeek === day)" :key="detail.id"
                   style="background:#f8f9fa;border-radius:8px;padding:10px;border:1px solid #e9ecef;">
-                  <div style="font-weight:600;color:#ff6b35;margin-bottom:4px;">{{ getMealTypeName(detail.mealType) }}</div>
+                  <div style="font-weight:600;color:#7C6FF7;margin-bottom:4px;">{{ getMealTypeName(detail.mealType) }}</div>
                   <div style="font-size:13px;color:#666;">{{ detail.calories }} kcal</div>
                   <div style="font-size:12px;color:#999;margin-top:4px;">
                     <span style="color:#409eff;">蛋白{{ detail.protein?.toFixed(0) }}g</span>

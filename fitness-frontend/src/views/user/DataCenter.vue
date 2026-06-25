@@ -54,109 +54,128 @@ let bodyDataTrendChart: echarts.ECharts | null = null
 let exerciseTypeChart: echarts.ECharts | null = null
 let muscleGroupChart: echarts.ECharts | null = null
 
-// 获取基本统计数据
+const userId = ref(localStorage.getItem('userId') || '')
+
+// 获取基本统计数据（从训练记录和身体数据计算）
 const loadBasicStats = async () => {
   try {
-    // 模拟数据
+    if (!userId.value) return
+    const trainRes = await get(`/api/training/record/user/${userId.value}`)
+    const records = Array.isArray(trainRes.data) ? trainRes.data : []
+    const totalDuration = records.reduce((sum: number, r: any) => sum + (r.duration || 0), 0)
+
+    let bodyDataCount = 0
+    try {
+      const bodyRes = await get(`/api/user/body-data/user/${userId.value}`)
+      const bodyData = Array.isArray(bodyRes.data) ? bodyRes.data : []
+      bodyDataCount = bodyData.length
+    } catch (e) { /* body data may not be available */ }
+
     basicStats.value = {
-      totalTrainings: 45,
-      totalDuration: 1200,
-      avgCompletionRate: 85,
-      bodyDataCount: 12,
-      dietaryAdviceCount: 8
+      totalTrainings: records.length,
+      totalDuration,
+      avgCompletionRate: records.length > 0
+        ? Math.round(records.reduce((sum: number, r: any) => sum + (r.completionRate || 0), 0) / records.length)
+        : 0,
+      bodyDataCount,
+      dietaryAdviceCount: 0
     }
   } catch (error) {
     console.error('获取基本统计数据失败:', error)
-    ElMessage.error('获取基本统计数据失败')
   }
 }
 
 // 获取最近训练记录
 const loadRecentTrainings = async () => {
   try {
-    // 模拟数据
-    recentTrainings.value = [
-      { date: '2024-01-01', duration: 60 },
-      { date: '2024-01-02', duration: 45 },
-      { date: '2024-01-03', duration: 90 },
-      { date: '2024-01-04', duration: 75 },
-      { date: '2024-01-05', duration: 60 },
-      { date: '2024-01-06', duration: 90 },
-      { date: '2024-01-07', duration: 120 }
-    ]
-    initRecentTrainingsChart()
+    if (!userId.value) return
+    const res = await get(`/api/training/record/user/${userId.value}`)
+    const records = Array.isArray(res.data) ? res.data : []
+    const last7 = records.slice(-7).map((r: any) => ({
+      date: r.recordDate || r.exerciseDate || '',
+      duration: r.duration || 0
+    }))
+    recentTrainings.value = last7.length > 0 ? last7 : []
+    if (recentTrainings.value.length > 0) initRecentTrainingsChart()
   } catch (error) {
     console.error('获取最近训练记录失败:', error)
-    ElMessage.error('获取最近训练记录失败')
   }
 }
 
 // 获取身体数据趋势
 const loadBodyDataTrend = async () => {
   try {
-    // 模拟数据
-    bodyDataTrend.value = [
-      { date: '2024-01-01', weight: 75.5, bodyFatRate: 22.5, muscleMass: 45.2 },
-      { date: '2024-01-08', weight: 74.8, bodyFatRate: 22.0, muscleMass: 45.5 },
-      { date: '2024-01-15', weight: 74.2, bodyFatRate: 21.5, muscleMass: 45.8 },
-      { date: '2024-01-22', weight: 73.5, bodyFatRate: 21.0, muscleMass: 46.0 },
-      { date: '2024-01-29', weight: 73.0, bodyFatRate: 20.5, muscleMass: 46.2 }
-    ]
-    initBodyDataTrendChart()
+    if (!userId.value) return
+    const res = await get(`/api/user/body-data/user/${userId.value}`)
+    const data = Array.isArray(res.data) ? res.data : []
+    bodyDataTrend.value = data.slice(-10).map((d: any) => ({
+      date: d.recordDate || d.createTime || '',
+      weight: d.weight || 0,
+      bodyFatRate: d.bodyFatRate || 0,
+      muscleMass: d.muscleMass || 0
+    }))
+    if (bodyDataTrend.value.length > 0) initBodyDataTrendChart()
   } catch (error) {
     console.error('获取身体数据趋势失败:', error)
-    ElMessage.error('获取身体数据趋势失败')
   }
 }
 
 // 获取训练类型分布
 const loadExerciseTypeDistribution = async () => {
   try {
-    // 模拟数据
-    exerciseTypeDistribution.value = [
-      { type: '力量训练', count: 20 },
-      { type: '有氧运动', count: 15 },
-      { type: '柔韧性训练', count: 5 },
-      { type: '平衡训练', count: 5 }
-    ]
-    initExerciseTypeChart()
+    if (!userId.value) return
+    const res = await get(`/api/training/record/user/${userId.value}`)
+    const records = Array.isArray(res.data) ? res.data : []
+    const typeMap: Record<string, number> = {}
+    records.forEach((r: any) => {
+      const t = r.exerciseType || r.trainingType || '其他'
+      typeMap[t] = (typeMap[t] || 0) + 1
+    })
+    exerciseTypeDistribution.value = Object.entries(typeMap).map(([type, count]) => ({ type, count }))
+    if (exerciseTypeDistribution.value.length > 0) initExerciseTypeChart()
   } catch (error) {
     console.error('获取训练类型分布失败:', error)
-    ElMessage.error('获取训练类型分布失败')
   }
 }
 
 // 获取肌肉群训练分布
 const loadMuscleGroupDistribution = async () => {
   try {
-    // 模拟数据
-    muscleGroupDistribution.value = [
-      { muscleGroup: '胸部', count: 12 },
-      { muscleGroup: '背部', count: 10 },
-      { muscleGroup: '腿部', count: 15 },
-      { muscleGroup: '肩部', count: 8 }
-    ]
-    initMuscleGroupChart()
+    if (!userId.value) return
+    const res = await get(`/api/training/record/user/${userId.value}`)
+    const records = Array.isArray(res.data) ? res.data : []
+    const groupMap: Record<string, number> = {}
+    records.forEach((r: any) => {
+      const g = r.muscleGroup || r.targetMuscle || '全身'
+      groupMap[g] = (groupMap[g] || 0) + 1
+    })
+    muscleGroupDistribution.value = Object.entries(groupMap).map(([muscleGroup, count]) => ({ muscleGroup, count }))
+    if (muscleGroupDistribution.value.length > 0) initMuscleGroupChart()
   } catch (error) {
     console.error('获取肌肉群训练分布失败:', error)
-    ElMessage.error('获取肌肉群训练分布失败')
   }
 }
 
 // 获取健身目标进度
 const loadFitnessGoalProgress = async () => {
   try {
-    // 模拟数据
-    fitnessGoalProgress.value = {
-      hasGoal: true,
-      goalType: 'WEIGHT_LOSS',
-      progress: 65,
-      current: 73.0,
-      target: 70.0
+    if (!userId.value) return
+    const res = await get(`/api/fitness-goal/user/${userId.value}/latest`)
+    const goal = res.data
+    if (goal && goal.goalType) {
+      const current = goal.currentValue || goal.currentWeight || 0
+      const target = goal.targetValue || goal.targetWeight || 0
+      const progress = target > 0 ? Math.min(Math.round((current / target) * 100), 100) : 0
+      fitnessGoalProgress.value = {
+        hasGoal: true,
+        goalType: goal.goalType || '',
+        progress,
+        current,
+        target
+      }
     }
   } catch (error) {
     console.error('获取健身目标进度失败:', error)
-    ElMessage.error('获取健身目标进度失败')
   }
 }
 
@@ -359,7 +378,7 @@ const initExerciseTypeChart = () => {
           itemStyle: {
             shadowBlur: 10,
             shadowOffsetX: 0,
-            shadowColor: 'rgba(0, 0, 0, 0.5)'
+            shadowColor: 'rgba(0, 0, 0, 0.12)'
           }
         }
       }
@@ -409,7 +428,7 @@ const initMuscleGroupChart = () => {
           itemStyle: {
             shadowBlur: 10,
             shadowOffsetX: 0,
-            shadowColor: 'rgba(0, 0, 0, 0.5)'
+            shadowColor: 'rgba(0, 0, 0, 0.12)'
           }
         }
       }

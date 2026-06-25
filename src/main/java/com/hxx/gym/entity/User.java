@@ -39,4 +39,16 @@ public class User {
     // 教练申请理由
     @Column(name = "coach_application_reason")
     private String coachApplicationReason;
+    
+    // 用户状态：ACTIVE(活跃), INACTIVE(不活跃), SUSPENDED(已封禁), DELETED(已删除)
+    @Column(name = "status")
+    private String status = "ACTIVE";
+    
+    // 封禁原因
+    @Column(name = "suspension_reason")
+    private String suspensionReason;
+    
+    // 封禁时间
+    @Column(name = "suspension_time")
+    private Date suspensionTime;
 }

@@ -2,11 +2,13 @@
 import { ref, onMounted, computed, nextTick, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { post, get, put, del } from '../../utils/axios'
-import { Loading, ArrowDown } from '@element-plus/icons-vue'
+import { Loading, ArrowDown, Refresh } from '@element-plus/icons-vue'
 import * as echarts from 'echarts'
 import { useRoute } from 'vue-router'
+import { useUserStore } from '../../store'
 
 const route = useRoute()
+const userStore = useUserStore()
 
 // 功能选项
 const functionOptions = [
@@ -60,20 +62,18 @@ const mealTypeOptions = [
 // 生成饮食建议
 const generateDietaryAdvice = async () => {
   try {
-    const userId = localStorage.getItem('userId') || 1
-    const goalType = localStorage.getItem('fitnessGoalType') || 'SHAPING'
-    const fitnessGoal = localStorage.getItem('fitnessGoal') || '塑形健身'
-    const trainingPlan = localStorage.getItem('currentTrainingPlan') || '默认健身计划'
-    
+    const userId = userStore.userId
+    if (!userId) { ElMessage.error('请先登录'); return }
+
     const requestData = {
       userId: parseInt(userId),
-      goalType: goalType,
-      trainingPlan: trainingPlan,
+      goalType: localStorage.getItem('fitnessGoalType') || '',
+      trainingPlan: localStorage.getItem('currentTrainingPlan') || '',
       preference: dietaryPreference.value.tastePreference || 'NEUTRAL'
     }
     
     ElMessage.info('正在调用AI生成个性化饮食建议，请稍候...')
-    await post(`http://localhost:8203/api/diet/advice/generate`, requestData)
+    await post(`/api/dietary-advice/generate`, requestData)
     ElMessage.success('饮食建议生成成功')
     // 重新加载饮食建议
     loadDietaryAdvice()
@@ -86,8 +86,8 @@ const generateDietaryAdvice = async () => {
 // 加载饮食建议
 const loadDietaryAdvice = async () => {
   try {
-    const userId = localStorage.getItem('userId') || 1
-    const response = await get(`http://localhost:8203/api/diet/advice/user/${userId}`)
+    const userId = userStore.userId
+    const response = await get(`/api/dietary-advice/user/${userId}`)
     dietaryAdvice.value = response.data
   } catch (error) {
     console.error('加载饮食建议失败:', error)
@@ -97,8 +97,8 @@ const loadDietaryAdvice = async () => {
 // 加载饮食记录
 const loadDietaryRecords = async () => {
   try {
-    const userId = localStorage.getItem('userId') || 1
-    const response = await get(`http://localhost:8203/api/diet/record/user/${userId}`)
+    const userId = userStore.userId
+    const response = await get(`/api/dietary-records/user/${userId}`)
     dietaryRecords.value = response.data
   } catch (error) {
     console.error('加载饮食记录失败:', error)
@@ -108,9 +108,9 @@ const loadDietaryRecords = async () => {
 // 加载当日营养摄入
 const loadDailyNutrition = async () => {
   try {
-    const userId = localStorage.getItem('userId') || 1
+    const userId = userStore.userId
     const date = new Date().toISOString().split('T')[0]
-    const response = await get(`http://localhost:8203/api/diet/record/user/${userId}/date/${date}`)
+    const response = await get(`/api/dietary-records/user/${userId}/date/${date}`)
     // 计算当日营养总和
     const records = response.data || []
     const totalNutrition = {
@@ -132,46 +132,16 @@ const dietaryAnalysis = ref(null)
 const nutritionChart = ref(null)
 const structureChart = ref(null)
 
-// 沙盒模式：使用模拟数据
-const useSandboxMode = () => {
-  console.log('启用沙盒模式，使用模拟数据')
-  
-  // 模拟饮食分析数据
-  dietaryAnalysis.value = {
-    id: 1,
-    userId: 1,
-    analysisDate: new Date(),
-    totalCalories: 12600,
-    totalProtein: 420,
-    totalCarbohydrate: 1540,
-    totalFat: 350,
-    avgCaloriesPerDay: 1800,
-    proteinPercentage: 20,
-    carbPercentage: 55,
-    fatPercentage: 25,
-    mealCount: 21,
-    analysisResult: '摄入热量适中。蛋白质摄入充足。脂肪摄入适中。',
-    suggestions: '1. 建议保持当前的热量摄入\n2. 继续保持优质蛋白质的摄入\n3. 建议增加膳食纤维的摄入\n4. 保持规律饮食习惯，少食多餐\n5. 多喝水，保持充足水分摄入',
-    coachAdvice: '整体饮食结构合理，营养搭配均衡。建议继续保持当前的饮食习惯，同时可以适当增加一些膳食纤维的摄入，如蔬菜、水果等。运动方面，建议结合力量训练和有氧运动，以达到更好的健身效果。',
-    createTime: new Date()
-  }
-  
-  // 等待DOM更新后初始化图表
-  nextTick(() => {
-    initNutritionChart()
-    initStructureChart()
-  })
-}
 
 // 生成饮食分析
 const generateDietAnalysis = async () => {
   try {
-    const userId = localStorage.getItem('userId') || 1
+    const userId = userStore.userId
     // 获取最近7天的日期范围
     const endDate = new Date().toISOString().split('T')[0]
     const startDate = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
     
-    await post(`http://localhost:8203/api/dietary-analysis/user/${userId}?startDate=${startDate}&endDate=${endDate}`)
+    await post(`/api/dietary-analysis/user/${userId}?startDate=${startDate}&endDate=${endDate}`)
     ElMessage.success('饮食分析生成成功')
     // 重新加载饮食分析
     loadDietaryAnalysis()
@@ -184,20 +154,18 @@ const generateDietAnalysis = async () => {
 // 加载饮食分析
 const loadDietaryAnalysis = async () => {
   try {
-    const userId = localStorage.getItem('userId') || 1
-    const response = await get(`http://localhost:8203/api/dietary-analysis/user/${userId}/latest`)
+    const userId = userStore.userId
+    const response = await get(`/api/dietary-analysis/user/${userId}/latest`)
     // 确保response.data存在且是对象
     if (response.data && typeof response.data === 'object') {
       dietaryAnalysis.value = response.data
     } else {
       console.error('响应数据格式错误:', response.data)
-      // 启用沙盒模式，使用模拟数据
-      useSandboxMode()
+      dietaryAnalysis.value = null
     }
   } catch (error) {
     console.error('加载饮食分析失败:', error)
-    // 启用沙盒模式，使用模拟数据
-    useSandboxMode()
+    dietaryAnalysis.value = null
   }
 }
 
@@ -350,7 +318,7 @@ const initStructureChart = () => {
             itemStyle: {
               shadowBlur: 10,
               shadowOffsetX: 0,
-              shadowColor: 'rgba(0, 0, 0, 0.5)'
+              shadowColor: 'rgba(0, 0, 0, 0.12)'
             }
           }
         }
@@ -374,9 +342,9 @@ const saveDietaryRecord = async () => {
   try {
     const recordData = {
       ...dietaryRecordForm.value,
-      userId: localStorage.getItem('userId') || 1
+      userId: userStore.userId
     }
-    await post('http://localhost:8203/api/diet/record', recordData)
+    await post('/api/dietary-records', recordData)
     ElMessage.success('饮食记录保存成功')
     // 重置表单
     resetForm()
@@ -408,7 +376,7 @@ const resetForm = () => {
 // 删除饮食记录
 const deleteDietaryRecord = async (id) => {
   try {
-    await del(`http://localhost:8203/api/diet/record/${id}`)
+    await del(`/api/dietary-records/${id}`)
     ElMessage.success('饮食记录删除成功')
     // 重新加载饮食记录、营养摄入和饮食分析
     loadDietaryRecords()
@@ -461,8 +429,8 @@ const snackPreferenceOptions = [
 // 加载饮食偏好
 const loadDietaryPreference = async () => {
   try {
-    const userId = localStorage.getItem('userId') || 1
-    const response = await get(`http://localhost:8203/api/diet/preference/user/${userId}`)
+    const userId = userStore.userId
+    const response = await get(`/api/dietary-preferences/user/${userId}`)
     if (response.data) {
       dietaryPreference.value = response.data
     }
@@ -476,9 +444,9 @@ const saveDietaryPreference = async () => {
   try {
     const preferenceData = {
       ...dietaryPreference.value,
-      userId: localStorage.getItem('userId') || 1
+      userId: userStore.userId
     }
-    await post('http://localhost:8203/api/diet/preference', preferenceData)
+    await post('/api/dietary-preferences', preferenceData)
     ElMessage.success('饮食偏好保存成功')
   } catch (error) {
     console.error('保存饮食偏好失败:', error)
@@ -904,7 +872,7 @@ onMounted(() => {
 <style scoped>
 .dietary-advice-container {
   min-height: 100vh;
-  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+  background: linear-gradient(135deg, #FFFFFF 0%, #F8F9FB 50%, #F0EEFF 100%);
   padding: 20px;
 }
 
@@ -919,8 +887,8 @@ onMounted(() => {
 .tab-item {
   padding: 12px 24px;
   border-radius: 25px;
-  background: rgba(255, 255, 255, 0.08);
-  color: rgba(255, 255, 255, 0.7);
+  background: rgba(124, 111, 247, 0.05);
+  color: #5A6070;
   font-weight: 500;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -928,14 +896,14 @@ onMounted(() => {
 }
 
 .tab-item:hover {
-  background: rgba(255, 107, 53, 0.2);
-  color: #ff6b35;
+  background: rgba(124, 111, 247, 0.2);
+  color: #7C6FF7;
 }
 
 .tab-item.active {
-  background: linear-gradient(135deg, #ff6b35 0%, #ff8c42 100%);
+  background: linear-gradient(135deg, #7C6FF7 0%, #9B8FFF 100%);
   color: white;
-  box-shadow: 0 4px 15px rgba(255, 107, 53, 0.4);
+  box-shadow: 0 4px 15px rgba(124, 111, 247, 0.4);
 }
 
 .content-section {
@@ -945,13 +913,13 @@ onMounted(() => {
 }
 
 .glass-card {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(124, 111, 247, 0.05);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(0, 0, 0, 0.06);
   padding: 24px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
 }
 
 .card-header {
@@ -964,7 +932,7 @@ onMounted(() => {
 .card-header h3 {
   font-size: 20px;
   font-weight: 600;
-  color: #ffffff;
+  color: #1A1A2E;
   margin: 0;
 }
 
@@ -972,9 +940,9 @@ onMounted(() => {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: rgba(255, 255, 255, 0.8);
+  background: rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(124, 111, 247, 0.15);
+  color: #1A1A2E;
 }
 
 .nutrition-stats {
@@ -1004,23 +972,23 @@ onMounted(() => {
 .stat-value {
   font-size: 24px;
   font-weight: 700;
-  color: #ffffff;
+  color: #1A1A2E;
 }
 
 .stat-label {
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.6);
+  color: #8E8EA0;
 }
 
 .advice-content h4 {
   font-size: 16px;
   font-weight: 600;
-  color: #ff6b35;
+  color: #7C6FF7;
   margin: 0 0 12px 0;
 }
 
 .advice-content p {
-  color: rgba(255, 255, 255, 0.8);
+  color: #1A1A2E;
   line-height: 1.7;
   white-space: pre-wrap;
   margin: 0;
@@ -1034,13 +1002,13 @@ onMounted(() => {
 .empty-icon-wrapper {
   width: 60px;
   height: 60px;
-  background: rgba(255, 107, 53, 0.1);
+  background: rgba(124, 111, 247, 0.1);
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   margin: 0 auto 16px;
-  border: 1px solid rgba(255, 107, 53, 0.3);
+  border: 1px solid rgba(124, 111, 247, 0.3);
 }
 
 .empty-icon {
@@ -1048,12 +1016,12 @@ onMounted(() => {
 }
 
 .empty-card p {
-  color: rgba(255, 255, 255, 0.6);
+  color: #8E8EA0;
   margin-bottom: 16px;
 }
 
 .generate-link {
-  background: linear-gradient(135deg, #ff6b35 0%, #ff8c42 100%);
+  background: linear-gradient(135deg, #7C6FF7 0%, #9B8FFF 100%);
   border: none;
   color: white;
   padding: 10px 24px;
@@ -1078,20 +1046,20 @@ onMounted(() => {
 .daily-label {
   display: block;
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.6);
+  color: #8E8EA0;
   margin-bottom: 8px;
 }
 
 .daily-value {
   font-size: 20px;
   font-weight: 700;
-  color: #ffffff;
+  color: #1A1A2E;
 }
 
 .intake-ratios h4 {
   font-size: 16px;
   font-weight: 600;
-  color: #ffffff;
+  color: #1A1A2E;
   margin: 0 0 16px 0;
 }
 
@@ -1110,13 +1078,13 @@ onMounted(() => {
 .ratio-item span:first-child {
   width: 100px;
   font-size: 14px;
-  color: rgba(255, 255, 255, 0.7);
+  color: #5A6070;
 }
 
 .ratio-bar {
   flex: 1;
   height: 8px;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.06);
   border-radius: 4px;
   overflow: hidden;
 }
@@ -1150,32 +1118,32 @@ onMounted(() => {
 }
 
 .generate-content p {
-  color: rgba(255, 255, 255, 0.8);
+  color: #1A1A2E;
   font-size: 16px;
   margin-bottom: 24px;
 }
 
 .generate-btn {
-  background: linear-gradient(135deg, #ff6b35 0%, #ff8c42 100%);
+  background: linear-gradient(135deg, #7C6FF7 0%, #9B8FFF 100%);
   border: none;
   color: white;
   padding: 12px 40px;
   border-radius: 30px;
   font-weight: 600;
   font-size: 16px;
-  box-shadow: 0 4px 15px rgba(255, 107, 53, 0.4);
+  box-shadow: 0 4px 15px rgba(124, 111, 247, 0.4);
 }
 
 .advice-result {
   margin-top: 24px;
   padding-top: 24px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
 }
 
 .advice-result h4 {
   font-size: 18px;
   font-weight: 600;
-  color: #ffffff;
+  color: #1A1A2E;
   margin: 0 0 16px 0;
 }
 
@@ -1196,32 +1164,32 @@ onMounted(() => {
 .result-label {
   display: block;
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.6);
+  color: #8E8EA0;
   margin-bottom: 6px;
 }
 
 .result-value {
   font-size: 18px;
   font-weight: 700;
-  color: #ffffff;
+  color: #1A1A2E;
 }
 
 .result-advice {
-  background: rgba(255, 107, 53, 0.1);
+  background: rgba(124, 111, 247, 0.1);
   padding: 16px;
   border-radius: 12px;
-  border-left: 3px solid #ff6b35;
+  border-left: 3px solid #7C6FF7;
 }
 
 .result-advice h5 {
   font-size: 14px;
   font-weight: 600;
-  color: #ff6b35;
+  color: #7C6FF7;
   margin: 0 0 10px 0;
 }
 
 .result-advice p {
-  color: rgba(255, 255, 255, 0.8);
+  color: #1A1A2E;
   line-height: 1.6;
   white-space: pre-wrap;
   margin: 0;
@@ -1238,22 +1206,22 @@ onMounted(() => {
 }
 
 .dark-input {
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: #ffffff;
+  background: rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(124, 111, 247, 0.15);
+  color: #1A1A2E;
 }
 
 .dark-input::placeholder {
-  color: rgba(255, 255, 255, 0.5);
+  color: #8E8EA0;
 }
 
 .dark-select :deep(.el-select__wrapper) {
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(124, 111, 247, 0.15);
 }
 
 .dark-select :deep(.el-select__placeholder) {
-  color: rgba(255, 255, 255, 0.5);
+  color: #8E8EA0;
 }
 
 .form-actions {
@@ -1263,7 +1231,7 @@ onMounted(() => {
 }
 
 .submit-btn {
-  background: linear-gradient(135deg, #ff6b35 0%, #ff8c42 100%);
+  background: linear-gradient(135deg, #7C6FF7 0%, #9B8FFF 100%);
   border: none;
   color: white;
   padding: 10px 32px;
@@ -1272,9 +1240,9 @@ onMounted(() => {
 }
 
 .reset-btn {
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: rgba(255, 255, 255, 0.8);
+  background: rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(124, 111, 247, 0.15);
+  color: #1A1A2E;
   padding: 10px 32px;
   border-radius: 10px;
   font-weight: 600;
@@ -1289,10 +1257,10 @@ onMounted(() => {
   grid-template-columns: repeat(8, 1fr);
   gap: 12px;
   padding: 12px 16px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(124, 111, 247, 0.05);
   border-radius: 8px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.8);
+  color: #1A1A2E;
   font-size: 14px;
 }
 
@@ -1302,7 +1270,7 @@ onMounted(() => {
   gap: 12px;
   padding: 12px 16px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  color: rgba(255, 255, 255, 0.8);
+  color: #1A1A2E;
   font-size: 14px;
   align-items: center;
 }
@@ -1326,7 +1294,7 @@ onMounted(() => {
 }
 
 .empty-list p {
-  color: rgba(255, 255, 255, 0.6);
+  color: #8E8EA0;
 }
 
 .action-card {
@@ -1336,7 +1304,7 @@ onMounted(() => {
 .analysis-summary h4 {
   font-size: 18px;
   font-weight: 600;
-  color: #ffffff;
+  color: #1A1A2E;
   margin: 0 0 20px 0;
 }
 
@@ -1356,12 +1324,12 @@ onMounted(() => {
 .summary-card h5 {
   font-size: 14px;
   font-weight: 600;
-  color: #ff6b35;
+  color: #7C6FF7;
   margin: 0 0 12px 0;
 }
 
 .summary-item {
-  color: rgba(255, 255, 255, 0.8);
+  color: #1A1A2E;
   font-size: 14px;
   padding: 6px 0;
 }
@@ -1376,12 +1344,12 @@ onMounted(() => {
 .analysis-result h4 {
   font-size: 16px;
   font-weight: 600;
-  color: #ffffff;
+  color: #1A1A2E;
   margin: 0 0 12px 0;
 }
 
 .analysis-result p {
-  color: rgba(255, 255, 255, 0.8);
+  color: #1A1A2E;
   line-height: 1.6;
   margin: 0;
 }
@@ -1389,7 +1357,7 @@ onMounted(() => {
 .analysis-charts h4 {
   font-size: 18px;
   font-weight: 600;
-  color: #ffffff;
+  color: #1A1A2E;
   margin: 0 0 20px 0;
 }
 
@@ -1409,7 +1377,7 @@ onMounted(() => {
 .chart-card h5 {
   font-size: 14px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.8);
+  color: #1A1A2E;
   margin: 0 0 15px 0;
 }
 
@@ -1434,7 +1402,7 @@ onMounted(() => {
 }
 
 .suggestion-card p {
-  color: rgba(255, 255, 255, 0.8);
+  color: #1A1A2E;
   line-height: 1.6;
   white-space: pre-wrap;
   margin: 0;
@@ -1455,7 +1423,7 @@ onMounted(() => {
 }
 
 .advice-card p {
-  color: rgba(255, 255, 255, 0.8);
+  color: #1A1A2E;
   line-height: 1.6;
   white-space: pre-wrap;
   margin: 0;

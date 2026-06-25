@@ -265,7 +265,7 @@ onMounted(() => {
 <style scoped>
 .nutrition-plan-container {
   min-height: 100vh;
-  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+  background: linear-gradient(135deg, #FFFFFF 0%, #F8F9FB 50%, #F0EEFF 100%);
   padding: 20px;
 }
 
@@ -276,18 +276,18 @@ onMounted(() => {
 .page-title {
   font-size: 28px;
   font-weight: 700;
-  color: #ffffff;
+  color: #1A1A2E;
   margin: 0;
-  text-shadow: 0 2px 10px rgba(255, 107, 53, 0.3);
+  text-shadow: 0 2px 10px rgba(124, 111, 247, 0.3);
 }
 
 .main-card {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(124, 111, 247, 0.05);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
   padding: 24px;
 }
 
@@ -301,24 +301,24 @@ onMounted(() => {
 .card-header h3 {
   font-size: 20px;
   font-weight: 600;
-  color: #ffffff;
+  color: #1A1A2E;
   margin: 0;
 }
 
 .generate-btn {
-  background: linear-gradient(135deg, #ff6b35 0%, #ff8c42 100%);
+  background: linear-gradient(135deg, #7C6FF7 0%, #9B8FFF 100%);
   border: none;
   color: white;
   padding: 10px 24px;
   border-radius: 10px;
   font-weight: 600;
   transition: all 0.3s ease;
-  box-shadow: 0 4px 15px rgba(255, 107, 53, 0.3);
+  box-shadow: 0 4px 15px rgba(124, 111, 247, 0.3);
 }
 
 .generate-btn:hover {
   transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(255, 107, 53, 0.4);
+  box-shadow: 0 6px 20px rgba(124, 111, 247, 0.4);
 }
 
 .empty-state {
@@ -329,13 +329,13 @@ onMounted(() => {
 .empty-icon-wrapper {
   width: 80px;
   height: 80px;
-  background: rgba(255, 107, 53, 0.1);
+  background: rgba(124, 111, 247, 0.1);
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   margin: 0 auto 20px;
-  border: 2px solid rgba(255, 107, 53, 0.3);
+  border: 2px solid rgba(124, 111, 247, 0.3);
 }
 
 .empty-icon {
@@ -343,13 +343,13 @@ onMounted(() => {
 }
 
 .empty-state p {
-  color: rgba(255, 255, 255, 0.6);
+  color: #8E8EA0;
   font-size: 16px;
   margin-bottom: 20px;
 }
 
 .empty-btn {
-  background: linear-gradient(135deg, #ff6b35 0%, #ff8c42 100%);
+  background: linear-gradient(135deg, #7C6FF7 0%, #9B8FFF 100%);
   border: none;
   color: white;
   padding: 12px 32px;
@@ -366,15 +366,15 @@ onMounted(() => {
 .plan-card {
   background: rgba(255, 255, 255, 0.05);
   border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(0, 0, 0, 0.06);
   padding: 20px;
   transition: all 0.3s ease;
 }
 
 .plan-card:hover {
   transform: translateY(-4px);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3);
-  border-color: rgba(255, 107, 53, 0.3);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.08);
+  border-color: rgba(124, 111, 247, 0.3);
 }
 
 .plan-header {
@@ -391,13 +391,13 @@ onMounted(() => {
 .plan-name {
   font-size: 18px;
   font-weight: 600;
-  color: #ffffff;
+  color: #1A1A2E;
   margin: 0 0 6px 0;
 }
 
 .plan-date {
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.5);
+  color: #8E8EA0;
 }
 
 .status-tag {
@@ -436,12 +436,12 @@ onMounted(() => {
 .stat-value {
   font-size: 16px;
   font-weight: 700;
-  color: #ffffff;
+  color: #1A1A2E;
 }
 
 .stat-label {
   font-size: 11px;
-  color: rgba(255, 255, 255, 0.6);
+  color: #8E8EA0;
   margin-top: 4px;
 }
 
@@ -449,11 +449,11 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  background: rgba(255, 107, 53, 0.1);
+  background: rgba(124, 111, 247, 0.1);
   padding: 8px 14px;
   border-radius: 20px;
   margin-bottom: 16px;
-  color: #ff6b35;
+  color: #7C6FF7;
   font-size: 14px;
 }
 
@@ -466,9 +466,9 @@ onMounted(() => {
 }
 
 .detail-btn {
-  background: rgba(255, 107, 53, 0.2);
-  border: 1px solid rgba(255, 107, 53, 0.4);
-  color: #ff6b35;
+  background: rgba(124, 111, 247, 0.2);
+  border: 1px solid rgba(124, 111, 247, 0.4);
+  color: #7C6FF7;
   padding: 8px 20px;
   border-radius: 8px;
   font-weight: 600;
@@ -476,19 +476,19 @@ onMounted(() => {
 }
 
 .detail-btn:hover {
-  background: rgba(255, 107, 53, 0.3);
+  background: rgba(124, 111, 247, 0.3);
 }
 
 /* 详情对话框样式 */
 .detail-dialog :deep(.el-dialog) {
-  background: rgba(26, 26, 46, 0.95);
+  background: rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(0, 0, 0, 0.06);
   border-radius: 20px;
 }
 
 .detail-dialog :deep(.el-dialog__title) {
-  color: #ffffff;
+  color: #1A1A2E;
   font-size: 20px;
   font-weight: 600;
 }
@@ -514,7 +514,7 @@ onMounted(() => {
 .summary-header h3 {
   font-size: 22px;
   font-weight: 600;
-  color: #ffffff;
+  color: #1A1A2E;
   margin: 0;
 }
 
@@ -546,13 +546,13 @@ onMounted(() => {
 
 .summary-label {
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.6);
+  color: #8E8EA0;
 }
 
 .summary-value {
   font-size: 16px;
   font-weight: 600;
-  color: #ffffff;
+  color: #1A1A2E;
 }
 
 .meal-section {
@@ -565,7 +565,7 @@ onMounted(() => {
   gap: 10px;
   font-size: 18px;
   font-weight: 600;
-  color: #ffffff;
+  color: #1A1A2E;
   margin: 0 0 20px 0;
 }
 
@@ -598,14 +598,14 @@ onMounted(() => {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #ff6b35 0%, #ff8c42 100%);
-  box-shadow: 0 0 10px rgba(255, 107, 53, 0.5);
+  background: linear-gradient(135deg, #7C6FF7 0%, #9B8FFF 100%);
+  box-shadow: 0 0 10px rgba(124, 111, 247, 0.5);
 }
 
 .timeline-line {
   width: 2px;
   flex: 1;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.06);
   margin-top: 8px;
 }
 
@@ -614,7 +614,7 @@ onMounted(() => {
   background: rgba(255, 255, 255, 0.05);
   border-radius: 14px;
   padding: 18px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(124, 111, 247, 0.05);
 }
 
 .meal-header {
@@ -627,13 +627,13 @@ onMounted(() => {
 .meal-time {
   font-size: 14px;
   font-weight: 600;
-  color: #ff6b35;
+  color: #7C6FF7;
 }
 
 .meal-calories {
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.7);
-  background: rgba(255, 107, 53, 0.1);
+  color: #5A6070;
+  background: rgba(124, 111, 247, 0.1);
   padding: 4px 10px;
   border-radius: 10px;
 }
@@ -641,7 +641,7 @@ onMounted(() => {
 .meal-name {
   font-size: 16px;
   font-weight: 600;
-  color: #ffffff;
+  color: #1A1A2E;
   margin: 0 0 12px 0;
 }
 
@@ -677,7 +677,7 @@ onMounted(() => {
   align-items: flex-start;
   gap: 8px;
   font-size: 14px;
-  color: rgba(255, 255, 255, 0.8);
+  color: #1A1A2E;
 }
 
 .suggestion-icon {

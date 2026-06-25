@@ -2,7 +2,7 @@
 import { ref, onMounted, onUnmounted, reactive, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, post } from '../../utils/axios'
-import { Play, Pause, Refresh, Plus, Check, Timer, Calories, Award, List } from '@element-plus/icons-vue'
+import { VideoPlay, VideoPause, Refresh, Plus, Check, Timer, Food, Award, List } from '@element-plus/icons-vue'
 import { useUserStore } from '../../store'
 
 // 初始化userStore
@@ -291,8 +291,8 @@ onUnmounted(() => {
         <div class="timer-display">{{ formattedTime }}</div>
         <div class="timer-controls">
           <el-button class="control-btn" :class="{ 'running': isRunning }" @click="toggleTimer">
-            <el-icon v-if="!isRunning"><Play /></el-icon>
-            <el-icon v-else><Pause /></el-icon>
+            <el-icon v-if="!isRunning"><VideoPlay /></el-icon>
+            <el-icon v-else><VideoPause /></el-icon>
             {{ isRunning ? '暂停' : '开始' }}
           </el-button>
           <el-button class="reset-btn" @click="resetTimer">
@@ -304,8 +304,8 @@ onUnmounted(() => {
             :percentage="progressPercentage" 
             :format="() => `${Math.floor(elapsedSeconds / 60)} / ${Math.floor(targetDuration / 60)} 分钟`"
             :color="{
-              '0%': '#ff6b35',
-              '50%': '#ff8c42',
+              '0%': '#7C6FF7',
+              '50%': '#9B8FFF',
               '100%': '#ffd23f'
             }"
             stroke-width="8"
@@ -337,7 +337,7 @@ onUnmounted(() => {
         </div>
         <div class="summary-item">
           <div class="summary-icon-wrapper">
-            <el-icon class="summary-icon"><Calories /></el-icon>
+            <el-icon class="summary-icon"><Food /></el-icon>
           </div>
           <div class="summary-content">
             <div class="summary-value">{{ caloriesBurned }}</div>
@@ -421,7 +421,7 @@ onUnmounted(() => {
 <style scoped>
 .training-execute-container {
   padding: 20px;
-  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+  background: linear-gradient(135deg, #FFFFFF 0%, #F8F9FB 50%, #F0EEFF 100%);
   min-height: 100vh;
 }
 
@@ -435,9 +435,9 @@ onUnmounted(() => {
 .page-title {
   font-size: 28px;
   font-weight: 700;
-  color: #ffffff;
+  color: #1A1A2E;
   margin: 0;
-  text-shadow: 0 2px 10px rgba(255, 107, 53, 0.3);
+  text-shadow: 0 2px 10px rgba(124, 111, 247, 0.3);
 }
 
 .end-btn {
@@ -456,21 +456,21 @@ onUnmounted(() => {
 }
 
 .glass-card {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(124, 111, 247, 0.05);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(0, 0, 0, 0.06);
   margin-bottom: 20px;
   padding: 24px;
   transition: all 0.3s ease;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
 }
 
 .glass-card:hover {
   transform: translateY(-4px);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
-  border-color: rgba(255, 107, 53, 0.3);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.1);
+  border-color: rgba(124, 111, 247, 0.3);
 }
 
 .timer-card {
@@ -480,7 +480,7 @@ onUnmounted(() => {
 .timer-display {
   font-size: 56px;
   font-weight: 800;
-  background: linear-gradient(135deg, #ff6b35 0%, #ffd23f 100%);
+  background: linear-gradient(135deg, #7C6FF7 0%, #ffd23f 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -497,7 +497,7 @@ onUnmounted(() => {
 }
 
 .control-btn {
-  background: linear-gradient(135deg, #ff6b35 0%, #ff8c42 100%);
+  background: linear-gradient(135deg, #7C6FF7 0%, #9B8FFF 100%);
   border: none;
   color: white;
   padding: 12px 32px;
@@ -505,12 +505,12 @@ onUnmounted(() => {
   font-weight: 600;
   font-size: 16px;
   transition: all 0.3s ease;
-  box-shadow: 0 4px 15px rgba(255, 107, 53, 0.3);
+  box-shadow: 0 4px 15px rgba(124, 111, 247, 0.3);
 }
 
 .control-btn:hover {
   transform: translateY(-3px);
-  box-shadow: 0 8px 25px rgba(255, 107, 53, 0.5);
+  box-shadow: 0 8px 25px rgba(124, 111, 247, 0.5);
 }
 
 .control-btn.running {
@@ -523,8 +523,8 @@ onUnmounted(() => {
 }
 
 .reset-btn {
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(124, 111, 247, 0.15);
   color: white;
   padding: 12px 32px;
   border-radius: 10px;
@@ -534,7 +534,7 @@ onUnmounted(() => {
 }
 
 .reset-btn:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(124, 111, 247, 0.15);
   transform: translateY(-2px);
 }
 
@@ -555,19 +555,19 @@ onUnmounted(() => {
   padding: 20px;
   background: rgba(255, 255, 255, 0.05);
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(124, 111, 247, 0.05);
   transition: all 0.3s ease;
 }
 
 .summary-item:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 107, 53, 0.2);
+  background: rgba(124, 111, 247, 0.05);
+  border-color: rgba(124, 111, 247, 0.2);
 }
 
 .summary-icon-wrapper {
   width: 50px;
   height: 50px;
-  background: linear-gradient(135deg, rgba(255, 107, 53, 0.2) 0%, rgba(255, 210, 63, 0.2) 100%);
+  background: linear-gradient(135deg, rgba(124, 111, 247, 0.2) 0%, rgba(255, 210, 63, 0.2) 100%);
   border-radius: 12px;
   display: flex;
   align-items: center;
@@ -576,7 +576,7 @@ onUnmounted(() => {
 
 .summary-icon {
   font-size: 28px;
-  color: #ff6b35;
+  color: #7C6FF7;
 }
 
 .summary-content {
@@ -586,12 +586,12 @@ onUnmounted(() => {
 .summary-value {
   font-size: 28px;
   font-weight: 700;
-  color: #ffffff;
+  color: #1A1A2E;
 }
 
 .summary-label {
   font-size: 14px;
-  color: rgba(255, 255, 255, 0.6);
+  color: #8E8EA0;
   margin-top: 4px;
 }
 
@@ -605,12 +605,12 @@ onUnmounted(() => {
 .section-title {
   font-size: 20px;
   font-weight: 600;
-  color: #ffffff;
+  color: #1A1A2E;
   margin: 0;
 }
 
 .add-btn {
-  background: linear-gradient(135deg, #ff6b35 0%, #ff8c42 100%);
+  background: linear-gradient(135deg, #7C6FF7 0%, #9B8FFF 100%);
   border: none;
   color: white;
   padding: 10px 20px;
@@ -621,7 +621,7 @@ onUnmounted(() => {
 
 .add-btn:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 15px rgba(255, 107, 53, 0.4);
+  box-shadow: 0 4px 15px rgba(124, 111, 247, 0.4);
 }
 
 .exercises-list {
@@ -637,13 +637,13 @@ onUnmounted(() => {
   padding: 18px;
   background: rgba(255, 255, 255, 0.05);
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(124, 111, 247, 0.05);
   transition: all 0.3s ease;
 }
 
 .exercise-item:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 107, 53, 0.2);
+  background: rgba(124, 111, 247, 0.05);
+  border-color: rgba(124, 111, 247, 0.2);
 }
 
 .exercise-item.completed {
@@ -658,19 +658,19 @@ onUnmounted(() => {
 .exercise-name {
   font-size: 18px;
   font-weight: 600;
-  color: #ffffff;
+  color: #1A1A2E;
   margin-bottom: 6px;
 }
 
 .exercise-details {
   font-size: 14px;
-  color: rgba(255, 255, 255, 0.6);
+  color: #8E8EA0;
 }
 
 .complete-btn {
-  background: rgba(255, 107, 53, 0.2);
-  border: 1px solid rgba(255, 107, 53, 0.4);
-  color: #ff6b35;
+  background: rgba(124, 111, 247, 0.2);
+  border: 1px solid rgba(124, 111, 247, 0.4);
+  color: #7C6FF7;
   padding: 8px 20px;
   border-radius: 8px;
   font-weight: 600;
@@ -678,7 +678,7 @@ onUnmounted(() => {
 }
 
 .complete-btn:hover {
-  background: rgba(255, 107, 53, 0.3);
+  background: rgba(124, 111, 247, 0.3);
 }
 
 .complete-btn.completed-btn {
@@ -694,7 +694,7 @@ onUnmounted(() => {
 .empty-state {
   text-align: center;
   padding: 40px;
-  color: rgba(255, 255, 255, 0.5);
+  color: #8E8EA0;
 }
 
 .empty-icon {
@@ -715,39 +715,39 @@ onUnmounted(() => {
 }
 
 .confirm-btn {
-  background: linear-gradient(135deg, #ff6b35 0%, #ff8c42 100%);
+  background: linear-gradient(135deg, #7C6FF7 0%, #9B8FFF 100%);
   border: none;
   color: white;
   border-radius: 8px;
 }
 
 .confirm-btn:hover {
-  box-shadow: 0 4px 15px rgba(255, 107, 53, 0.4);
+  box-shadow: 0 4px 15px rgba(124, 111, 247, 0.4);
 }
 
 /* 深色对话框样式 */
 .dark-dialog :deep(.el-dialog) {
-  background: rgba(26, 26, 46, 0.95);
+  background: rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(0, 0, 0, 0.06);
 }
 
 .dark-dialog :deep(.el-dialog__title) {
-  color: #ffffff;
+  color: #1A1A2E;
 }
 
 .dark-dialog :deep(.el-input__inner) {
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: #ffffff;
+  background: rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(124, 111, 247, 0.15);
+  color: #1A1A2E;
 }
 
 .dark-dialog :deep(.el-input__inner::placeholder) {
-  color: rgba(255, 255, 255, 0.5);
+  color: #8E8EA0;
 }
 
 .dark-dialog :deep(.el-form-item__label) {
-  color: rgba(255, 255, 255, 0.8);
+  color: #1A1A2E;
 }
 
 /* 响应式设计 */

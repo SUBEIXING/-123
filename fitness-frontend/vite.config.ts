@@ -2,7 +2,6 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import path from 'path'
 
-// https://vite.dev/config/
 export default defineConfig({
   plugins: [vue()],
   define: {
@@ -15,28 +14,7 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      '/api/achievement': {
-        target: 'http://localhost:8201',
-        changeOrigin: true
-      },
-      '/api/multimedia': {
-        target: 'http://localhost:8301',
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/multimedia/, '/multimedia')
-      },
-      '/api/chat': {
-        target: 'http://localhost:8301',
-        changeOrigin: true
-      },
-      '/api/training': {
-        target: 'http://localhost:8301',
-        changeOrigin: true
-      },
-      '/api/log': {
-        target: 'https://www.daxuesoutijiang.com',
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/log/, '/api/log')
-      },
+      // ========== 通过网关访问所有后端服务 ==========
       '/api': {
         target: 'http://localhost:8082',
         changeOrigin: true
@@ -45,6 +23,11 @@ export default defineConfig({
         target: 'http://localhost:8082',
         changeOrigin: true
       },
+      '/uploads': {
+        target: 'http://localhost:8082',
+        changeOrigin: true
+      },
+      // ========== WebSocket 通过网关 ==========
       '/ws': {
         target: 'http://localhost:8082',
         changeOrigin: true,

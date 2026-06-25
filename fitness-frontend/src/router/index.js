@@ -1,11 +1,15 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { useUserStore } from '../store'
 
 const routes = [
   // 公共路由
   {
     path: '/',
-    redirect: '/login'
+    redirect: '/intro'
+  },
+  {
+    path: '/intro',
+    name: 'AppIntro',
+    component: () => import('../views/AppIntro.vue')
   },
   {
     path: '/login',
@@ -132,6 +136,11 @@ const routes = [
         path: 'achievements',
         name: 'TrainerAchievements',
         component: () => import('../views/trainer/Achievements.vue')
+      },
+      {
+        path: 'chat-room/:roomId?',
+        name: 'TrainerChatRoom',
+        component: () => import('../views/trainer/ChatRoom.vue')
       }
     ]
   },
@@ -179,54 +188,6 @@ const routes = [
 const router = createRouter({
   history: createWebHistory(),
   routes
-})
-
-// 路由守卫
-router.beforeEach(async (to, from, next) => {
-  const userStore = useUserStore()
-  
-  // 初始化用户信息（如果有token但没有userInfo）
-  if (userStore.token && !userStore.userInfo) {
-    try {
-      await userStore.initUserInfo()
-    } catch (error) {
-      console.error('初始化用户信息失败:', error)
-    }
-  }
-  
-  // 公共路由（登录、注册）
-  if (to.path === '/login' || to.path === '/register') {
-    if (userStore.isLoggedIn) {
-      // 已登录用户重定向到对应角色的首页
-      if (userStore.role === 'ADMIN') {
-        next('/admin/statistics')
-      } else if (userStore.role === 'TRAINER') {
-        next('/trainer/students')
-      } else {
-        next('/user/profile')
-      }
-    } else {
-      next()
-    }
-  } else {
-    // 需要登录的路由
-    if (!userStore.isLoggedIn) {
-      next('/login')
-    } else {
-      // 权限检查
-      const path = to.path
-      if (path.startsWith('/admin/') && userStore.role !== 'ADMIN') {
-        next('/user/profile')
-      } else if (path.startsWith('/trainer/') && userStore.role !== 'TRAINER') {
-        next('/user/profile')
-      } else if (path.startsWith('/user/') && (userStore.role === 'ADMIN' || userStore.role === 'TRAINER')) {
-        // 管理员和教练可以访问用户端
-        next()
-      } else {
-        next()
-      }
-    }
-  }
 })
 
 export default router

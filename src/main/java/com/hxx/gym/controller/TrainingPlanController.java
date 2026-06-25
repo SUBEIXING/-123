@@ -2,18 +2,24 @@ package com.hxx.gym.controller;
 
 import com.hxx.gym.entity.TrainingPlan;
 import com.hxx.gym.entity.TrainingPlanDetail;
+import com.hxx.gym.entity.TrainingProgressLog;
 import com.hxx.gym.entity.User;
+import com.hxx.gym.repository.TrainingProgressLogRepository;
 import com.hxx.gym.service.AITrainingPlanService;
 import com.hxx.gym.service.TrainingPlanService;
 import com.hxx.gym.service.AuthService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
+@Slf4j
 @RestController
 @RequestMapping({"/api/training-plans", "/api/training/plan", "/api/training/sync"})
 public class TrainingPlanController {
@@ -26,6 +32,9 @@ public class TrainingPlanController {
     
     @Autowired
     private AuthService authService;
+    
+    @Autowired
+    private TrainingProgressLogRepository progressLogRepository;
     
     // 获取当前登录用户
     private User getCurrentUser() {
@@ -341,12 +350,37 @@ public class TrainingPlanController {
     @PostMapping("/progress")
     public ResponseEntity<?> syncTrainingProgress(@RequestBody TrainingProgressRequest request) {
         try {
-            // 这里可以实现保存训练进度的逻辑
-            // 例如保存到数据库或缓存
-            System.out.println("同步训练进度: " + request);
-            return ResponseEntity.ok().build();
+            User currentUser = getCurrentUser();
+            log.info("用户{}同步训练进度，计划ID: {}", currentUser.getId(), request.getPlanId());
+            
+            // 创建训练进度日志
+            TrainingProgressLog logEntry = new TrainingProgressLog();
+            logEntry.setUserId(currentUser.getId());
+            logEntry.setPlanId(request.getPlanId());
+            logEntry.setElapsedSeconds(request.getElapsedSeconds());
+            logEntry.setCompletedCount(request.getCompletedCount());
+            logEntry.setTotalCount(request.getTotalCount());
+            logEntry.setCaloriesBurned(request.getCalories());
+            logEntry.setClientTimestamp(request.getTimestamp());
+            
+            // 保存到数据库
+            TrainingProgressLog savedLog = progressLogRepository.save(logEntry);
+            log.info("训练进度同步成功，日志ID: {}", savedLog.getId());
+            
+            // 返回成功响应
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("logId", savedLog.getId());
+            response.put("progressPercent", savedLog.getProgressPercent());
+            response.put("message", "训练进度同步成功");
+            
+            return ResponseEntity.ok(response);
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            log.error("同步训练进度失败: {}", e.getMessage(), e);
+            Map<String, Object> error = new HashMap<>();
+            error.put("success", false);
+            error.put("message", e.getMessage());
+            return ResponseEntity.badRequest().body(error);
         }
     }
     
@@ -354,12 +388,43 @@ public class TrainingPlanController {
     @PostMapping("/exercise")
     public ResponseEntity<?> syncExerciseUpdate(@RequestBody ExerciseUpdateRequest request) {
         try {
-            // 这里可以实现保存动作更新的逻辑
-            // 例如保存到数据库或缓存
-            System.out.println("同步动作更新: " + request);
-            return ResponseEntity.ok().build();
+            User currentUser = getCurrentUser();
+            log.info("用户{}同步动作更新，计划ID: {}, 动作ID: {}, 动作: {}", 
+                    currentUser.getId(), request.getPlanId(), request.getExerciseId(), request.getAction());
+            
+            // 创建动作更新日志
+            TrainingProgressLog logEntry = new TrainingProgressLog();
+            logEntry.setUserId(currentUser.getId());
+            logEntry.setPlanId(request.getPlanId());
+            logEntry.setElapsedSeconds(request.getElapsedSeconds());
+            logEntry.setClientTimestamp(request.getTimestamp());
+            
+            // 根据动作类型设置不同的值
+            if ("START".equals(request.getAction())) {
+                logEntry.setCompletedCount(0);
+                logEntry.setTotalCount(1);
+            } else if ("COMPLETE".equals(request.getAction())) {
+                logEntry.setCompletedCount(1);
+                logEntry.setTotalCount(1);
+            }
+            
+            // 保存到数据库
+            TrainingProgressLog savedLog = progressLogRepository.save(logEntry);
+            log.info("动作更新同步成功，日志ID: {}", savedLog.getId());
+            
+            // 返回成功响应
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("logId", savedLog.getId());
+            response.put("message", "动作更新同步成功");
+            
+            return ResponseEntity.ok(response);
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            log.error("同步动作更新失败: {}", e.getMessage(), e);
+            Map<String, Object> error = new HashMap<>();
+            error.put("success", false);
+            error.put("message", e.getMessage());
+            return ResponseEntity.badRequest().body(error);
         }
     }
     

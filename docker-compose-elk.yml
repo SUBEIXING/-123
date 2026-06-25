@@ -1,0 +1,75 @@
+version: '3.8'
+
+services:
+  # ==================== Elasticsearch ====================
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:7.17.15
+    container_name: gym-elasticsearch
+    environment:
+      - discovery.type=single-node
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+      - xpack.security.enabled=false
+      - xpack.monitoring.enabled=true
+      - "TZ=Asia/Shanghai"
+    ports:
+      - "9200:9200"
+      - "9300:9300"
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+      - es-plugins:/usr/share/elasticsearch/plugins
+    networks:
+      - elk-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:9200/_cluster/health | grep -q 'green\|yellow'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  # ==================== Logstash ====================
+  logstash:
+    image: docker.elastic.co/logstash/logstash:7.17.15
+    container_name: gym-logstash
+    environment:
+      - "TZ=Asia/Shanghai"
+      - "LS_JAVA_OPTS=-Xms256m -Xmx256m"
+    ports:
+      # Spring Boot 应用通过 TCP 发送日志到此端口
+      - "5000:5000"
+    volumes:
+      # 挂载 pipeline 配置
+      - ./docker/elk/logstash/pipeline:/usr/share/logstash/pipeline:ro
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    networks:
+      - elk-net
+    restart: unless-stopped
+
+  # ==================== Kibana ====================
+  kibana:
+    image: docker.elastic.co/kibana/kibana:7.17.15
+    container_name: gym-kibana
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+      - "TZ=Asia/Shanghai"
+      # 中文界面
+      - I18N_LOCALE=zh-CN
+    ports:
+      - "5601:5601"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    networks:
+      - elk-net
+    restart: unless-stopped
+
+volumes:
+  es-data:
+    driver: local
+  es-plugins:
+    driver: local
+
+networks:
+  elk-net:
+    driver: bridge

@@ -11,7 +11,7 @@
         SELECT * FROM user WHERE coach_application_status = #{status}
     </select>
     <select id="findByRoleApplicationStatus" resultType="com.hxx.gym.user.entity.User">
-        SELECT * FROM user WHERE 1=0
+        SELECT * FROM user WHERE role_application_status = #{status}
     </select>
     <select id="findByTrainerId" resultType="com.hxx.gym.user.entity.User">
         SELECT * FROM user WHERE trainer_id = #{trainerId}

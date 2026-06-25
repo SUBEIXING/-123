@@ -23,7 +23,9 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
             "/api/user/auth/login",
             "/api/user/auth/register",
             "/api/user/auth/current-user",
-            "/api/user/auth/trainers"
+            "/api/user/auth/trainers",
+            "/ws/info",
+            "/ws/**"
     );
 
     @Override
@@ -36,6 +38,11 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
         }
 
         String token = request.getHeaders().getFirst("Authorization");
+        
+        // 如果请求头中没有token，尝试从URL参数中获取
+        if (token == null || token.isEmpty()) {
+            token = request.getQueryParams().getFirst("token");
+        }
         
         if (token == null || token.isEmpty()) {
             ServerHttpResponse response = exchange.getResponse();
@@ -57,7 +64,19 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
     }
 
     private boolean isWhiteList(String path) {
-        return WHITE_LIST.stream().anyMatch(path::startsWith);
+        for (String pattern : WHITE_LIST) {
+            if (pattern.endsWith("/**")) {
+                String prefix = pattern.substring(0, pattern.length() - 3);
+                if (path.startsWith(prefix)) {
+                    return true;
+                }
+            } else {
+                if (path.equals(pattern) || path.startsWith(pattern + "/")) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private boolean isValidToken(String token) {

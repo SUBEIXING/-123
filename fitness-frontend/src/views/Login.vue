@@ -4,6 +4,8 @@ import { ElMessage } from 'element-plus'
 import { useRouter } from 'vue-router'
 import { post } from '../utils/axios'
 import { useUserStore } from '../store'
+import ParticleBackground from '../components/ParticleBackground.vue'
+import AnimatedCharacters from '../components/AnimatedCharacters.vue'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -12,8 +14,8 @@ const loginForm = ref({
   username: '',
   password: ''
 })
-
 const loginFormRef = ref(null)
+const logging = ref(false)
 
 const rules = {
   username: [
@@ -24,51 +26,46 @@ const rules = {
   ]
 }
 
+const loggingIn = ref(false)
+const targetPath = ref('')
+const isTyping = ref(false)
+const showPassword = ref(false)
+
 const handleLogin = async () => {
+  if (logging.value) return  // 防重复提交
+  logging.value = true
   try {
-    console.log('开始登录，用户名:', loginForm.value.username, '密码:', loginForm.value.password)
     const response = await post('/api/user/auth/login', {
       username: loginForm.value.username,
       password: loginForm.value.password
     })
-    console.log('登录API返回:', response)
 
-    if (!response) {
-      ElMessage.error('登录失败，服务器未返回数据')
-      console.error('登录失败，响应为空:', response)
+    if (!response || !response.data) {
+      ElMessage.error('登录失败，服务器返回数据格式错误')
       return
     }
 
-    if (response.data) {
-      const data = response.data
+    const data = response.data
+    const userInfo = data.user || data
+    const token = data.token || response.token
+    const role = data.role || (data.user?.role) || 'USER'
 
-      const userInfo = data.user || data
-      if (data.userId && userInfo.id !== data.userId) {
-        userInfo.id = data.userId
-      }
+    userStore.login(userInfo, token, role)
+    console.log('登录成功, role=', role, 'token=', token?.substring(0, 20))
 
-      console.log('登录成功，用户ID:', userInfo.id, '用户名:', userInfo.username)
+    let path = '/user/profile'
+    if (role === 'ADMIN') path = '/admin/statistics'
+    else if (role === 'TRAINER') path = '/trainer/students'
 
-      userStore.login(
-        userInfo,
-        data.token || response.token,
-        data.role || (data.user?.role) || 'USER'
-      )
-
-      if (userStore.role === 'ADMIN') {
-        router.push('/admin/statistics')
-      } else if (userStore.role === 'TRAINER') {
-        router.push('/trainer/students')
-      } else {
-        router.push('/user/profile')
-      }
-
-      ElMessage.success('登录成功')
-    } else {
-      ElMessage.error('登录失败，服务器返回数据格式错误')
-      console.error('登录失败，响应数据格式错误:', response)
-    }
-  } catch (error) {
+    console.log('即将跳转到:', path)
+    loggingIn.value = true
+    await new Promise(r => setTimeout(r, 600))
+    console.log('执行跳转:', path)
+    router.push(path).catch(e => {
+      console.error('路由跳转失败:', e)
+      window.location.href = path
+    })
+  } catch (error: any) {
     if (error.message === '响应数据为空') {
       ElMessage.error('登录失败，服务器返回数据为空')
     } else if (error.message === '响应为空') {
@@ -76,18 +73,20 @@ const handleLogin = async () => {
     } else if (error.response) {
       const status = error.response.status
       if (status === 401) {
-        ElMessage.error('登录失败，用户名或密码错误')
+        ElMessage.error('用户名或密码错误')
       } else if (status === 500) {
-        ElMessage.error('登录失败，服务器内部错误')
+        ElMessage.error('服务器内部错误，请稍后重试')
       } else {
-        ElMessage.error(`登录失败，服务器错误 ${status}`)
+        ElMessage.error(`服务器错误 ${status}`)
       }
     } else if (error.request) {
-      ElMessage.error('登录失败，无法连接到服务器')
+      ElMessage.error('无法连接到服务器，请检查网络')
     } else {
       ElMessage.error('登录失败，请检查用户名和密码')
     }
     console.error('登录失败:', error)
+  } finally {
+    logging.value = false
   }
 }
 
@@ -98,20 +97,53 @@ const goToRegister = () => {
 
 <template>
   <div class="login-page">
-    <div class="background-effects">
-      <div class="glow glow-1"></div>
-      <div class="glow glow-2"></div>
-      <div class="glow glow-3"></div>
+    <!-- 登录成功过渡层 -->
+    <transition name="welcome-overlay">
+      <div v-if="loggingIn" class="login-overlay">
+        <div class="overlay-content">
+          <div class="overlay-check">
+            <svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="white" stroke-width="2.5"/><path d="M14 25l7 7 13-13" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <h2>欢迎回来</h2>
+          <p>正在进入...</p>
+        </div>
+      </div>
+    </transition>
+
+    <!-- 左侧：动画角色展示区 -->
+    <div class="brand-panel">
+      <ParticleBackground />
+      <div class="brand-overlay"></div>
+      <div class="brand-content" style="display:flex;flex-direction:column;align-items:center;justify-content:center;">
+        <div class="brand-logo" style="margin-bottom:8px;">
+          <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect width="48" height="48" rx="14" fill="url(#lg)"/>
+            <path d="M16 28C16 28 19 34 24 34C29 34 32 28 32 28" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M20 22V18C20 15.79 21.79 14 24 14C26.21 14 28 15.79 28 18V22" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="24" cy="26" r="1.5" fill="white"/>
+            <defs>
+              <linearGradient id="lg" x1="0" y1="0" x2="48" y2="48">
+                <stop stop-color="#6366F1"/>
+                <stop offset="1" stop-color="#8B5CF6"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <h1 class="brand-name" style="margin-bottom:16px;">GYM PRO</h1>
+        <AnimatedCharacters
+          :is-typing="isTyping"
+          :password-visible="showPassword"
+          :has-password="loginForm.password.length > 0"
+        />
+      </div>
     </div>
 
-    <div class="login-container fade-in-up">
-      <div class="login-card glass-strong">
-        <div class="login-header">
-          <div class="logo-icon pulse">
-            <i class="el-icon-s-marketing"></i>
-          </div>
-          <h1 class="gradient-text">健身管理系统</h1>
-          <p class="subtitle">FITNESS PRO</p>
+    <!-- 右侧登录表单区 -->
+    <div class="form-panel">
+      <div class="form-container">
+        <div class="form-header">
+          <h2>欢迎回来</h2>
+          <p>登录您的账户继续训练之旅</p>
         </div>
 
         <el-form
@@ -120,43 +152,71 @@ const goToRegister = () => {
           ref="loginFormRef"
           class="login-form"
         >
-          <el-form-item prop="username" class="form-item">
-            <div class="input-wrapper">
-              <i class="el-icon-user input-icon"></i>
+          <el-form-item prop="username">
+            <div class="input-box">
+              <svg class="input-icon" viewBox="0 0 20 20" fill="none">
+                <circle cx="10" cy="7" r="3.5" stroke="currentColor" stroke-width="1.5"/>
+                <path d="M4 17C4 14.1 6.69 11.5 10 11.5C13.31 11.5 16 14.1 16 17" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
               <el-input
                 v-model="loginForm.username"
-                placeholder="请输入用户名"
+                placeholder="用户名"
                 class="custom-input"
+                @focus="isTyping = true"
+                @blur="isTyping = false"
               />
             </div>
           </el-form-item>
 
-          <el-form-item prop="password" class="form-item">
-            <div class="input-wrapper">
-              <i class="el-icon-lock input-icon"></i>
+          <el-form-item prop="password">
+            <div class="input-box">
+              <svg class="input-icon" viewBox="0 0 20 20" fill="none">
+                <rect x="3" y="8" width="14" height="9" rx="2" stroke="currentColor" stroke-width="1.5"/>
+                <path d="M7 8V5.5C7 3.84 8.34 2.5 10 2.5C11.66 2.5 13 3.84 13 5.5V8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                <circle cx="10" cy="12.5" r="1" fill="currentColor"/>
+              </svg>
               <el-input
                 v-model="loginForm.password"
                 type="password"
-                placeholder="请输入密码"
+                placeholder="密码"
                 show-password
                 class="custom-input"
               />
             </div>
           </el-form-item>
 
-          <el-form-item class="form-item submit-item">
-            <button class="submit-btn" @click.prevent="handleLogin">
-              <i class="el-icon-right"></i>
-              登录
+          <div class="form-options">
+            <label class="remember-me">
+              <input type="checkbox" />
+              <span>记住我</span>
+            </label>
+            <a href="#" class="forgot-link">忘记密码?</a>
+          </div>
+
+          <el-form-item>
+            <button
+              type="button"
+              class="submit-btn"
+              @click.prevent="handleLogin"
+              :disabled="logging"
+            >
+              <span v-if="!logging">登 录</span>
+              <span v-else class="btn-loading">
+                <span class="loading-dot"></span>
+                <span class="loading-dot"></span>
+                <span class="loading-dot"></span>
+              </span>
             </button>
           </el-form-item>
         </el-form>
 
         <div class="register-link">
-          <span class="text">还没有账号？</span>
+          <span>还没有账号？</span>
           <button class="link-btn" @click="goToRegister">
             立即注册
-            <i class="el-icon-arrow-right"></i>
+            <svg viewBox="0 0 16 16" fill="none" class="link-arrow">
+              <path d="M6 4L10 8L6 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
           </button>
         </div>
       </div>
@@ -169,155 +229,221 @@ const goToRegister = () => {
   width: 100%;
   min-height: 100vh;
   display: flex;
-  justify-content: center;
+  overflow: hidden;
+}
+
+/* 登录过渡层 */
+.login-overlay {
+  position: fixed; inset: 0; z-index: 9999;
+  background: linear-gradient(135deg, #6366F1, #8B5CF6);
+  display: flex; align-items: center; justify-content: center;
+}
+.overlay-content { text-align: center; color: #fff; }
+.overlay-check { width: 64px; height: 64px; margin: 0 auto 20px; }
+.overlay-check svg { width: 64px; height: 64px; }
+.overlay-content h2 { color: #fff; font-size: 28px; font-weight: 800; margin-bottom: 6px; }
+.overlay-content p { color: rgba(255,255,255,0.6); font-size: 14px; }
+.welcome-overlay-enter-active { transition: opacity 0.3s ease; }
+.welcome-overlay-leave-active { transition: opacity 0.25s ease 0.3s; }
+.welcome-overlay-enter-from,
+.welcome-overlay-leave-to { opacity: 0; }
+
+/* ==================== 左侧品牌面板 ==================== */
+.brand-panel {
+  flex: 1;
+  background: linear-gradient(135deg, #1E1B4B 0%, #312E81 30%, #4338CA 60%, #6366F1 100%);
+  position: relative;
+  display: flex;
   align-items: center;
-  background: var(--background-primary);
-  position: relative;
+  justify-content: center;
   overflow: hidden;
 }
 
-.background-effects {
+.brand-overlay {
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  pointer-events: none;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 80% 80% at 30% 20%, rgba(139, 92, 246, 0.3) 0%, transparent 50%),
+    radial-gradient(ellipse 60% 60% at 70% 80%, rgba(99, 102, 241, 0.25) 0%, transparent 50%),
+    radial-gradient(circle at 50% 50%, rgba(139, 92, 246, 0.1) 0%, transparent 70%);
 }
 
-.glow {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(100px);
-  opacity: 0.3;
-  animation: float 8s ease-in-out infinite;
-}
-
-.glow-1 {
-  width: 600px;
-  height: 600px;
-  background: radial-gradient(circle, rgba(255, 107, 53, 0.4) 0%, transparent 70%);
-  top: -200px;
-  left: -200px;
-  animation-delay: 0s;
-}
-
-.glow-2 {
-  width: 500px;
-  height: 500px;
-  background: radial-gradient(circle, rgba(108, 92, 231, 0.4) 0%, transparent 70%);
-  bottom: -150px;
-  right: -150px;
-  animation-delay: 2s;
-}
-
-.glow-3 {
-  width: 400px;
-  height: 400px;
-  background: radial-gradient(circle, rgba(0, 217, 165, 0.3) 0%, transparent 70%);
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  animation-delay: 4s;
-}
-
-@keyframes float {
-  0%, 100% {
-    transform: translateY(0) scale(1);
-  }
-  50% {
-    transform: translateY(-30px) scale(1.05);
-  }
-}
-
-.login-container {
-  position: relative;
-  z-index: 10;
-  width: 100%;
-  max-width: 460px;
-  padding: 20px;
-}
-
-.login-card {
-  padding: 48px;
-  border-radius: 24px;
-  position: relative;
-  overflow: hidden;
-}
-
-.login-card::before {
+/* 浮动装饰圆 */
+.brand-panel::before {
   content: '';
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 4px;
-  background: var(--gradient-primary);
+  width: 320px;
+  height: 320px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 50%;
+  top: 15%;
+  left: 10%;
+  animation: floatCircle 8s ease-in-out infinite;
 }
 
-.login-header {
+.brand-panel::after {
+  content: '';
+  position: absolute;
+  width: 200px;
+  height: 200px;
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  border-radius: 50%;
+  bottom: 20%;
+  right: 15%;
+  animation: floatCircle 6s ease-in-out 2s infinite;
+}
+
+@keyframes floatCircle {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  33% { transform: translateY(-15px) rotate(3deg); }
+  66% { transform: translateY(8px) rotate(-2deg); }
+}
+
+.brand-content {
+  position: relative;
+  z-index: 1;
   text-align: center;
+  padding: 60px;
+  color: white;
+}
+
+.brand-logo {
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 24px;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 18px;
+  padding: 12px;
+  backdrop-filter: blur(4px);
+}
+
+.brand-logo svg {
+  width: 48px;
+  height: 48px;
+}
+
+.brand-name {
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  margin-bottom: 8px;
+  background: linear-gradient(to right, #FFFFFF, #C7D2FE);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.brand-tagline {
+  font-size: 15px;
+  color: rgba(255, 255, 255, 0.65);
+  font-weight: 400;
+  margin-bottom: 48px;
+}
+
+.brand-quote {
+  margin-bottom: 48px;
+}
+
+.brand-quote p {
+  font-size: 20px;
+  font-weight: 300;
+  color: rgba(255, 255, 255, 0.8);
+  line-height: 1.8;
+  font-style: italic;
+  letter-spacing: 0.02em;
+}
+
+.brand-features {
+  display: flex;
+  gap: 24px;
+  justify-content: center;
+}
+
+.feature-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.6);
+  font-weight: 500;
+}
+
+.feature-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #818CF8;
+  box-shadow: 0 0 8px #818CF8;
+}
+
+/* ==================== 右侧表单面板 ==================== */
+.form-panel {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #FAFAFE;
+}
+
+.form-container {
+  width: 100%;
+  max-width: 420px;
+  padding: 40px;
+}
+
+.form-header {
   margin-bottom: 40px;
 }
 
-.logo-icon {
-  width: 80px;
-  height: 80px;
-  background: var(--gradient-primary);
-  border-radius: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0 auto 20px;
-  font-size: 40px;
-  color: white;
-  box-shadow: var(--shadow-glow);
-}
-
-.login-header h1 {
-  font-size: 28px;
-  font-weight: 800;
+.form-header h2 {
+  font-size: 32px;
+  font-weight: 700;
+  color: #1E1B4B;
   margin-bottom: 8px;
+  letter-spacing: -0.03em;
 }
 
-.subtitle {
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.3em;
-  color: var(--text-muted);
-  text-transform: uppercase;
+.form-header p {
+  font-size: 15px;
+  color: #8E8EA0;
+  font-weight: 400;
 }
 
 .login-form {
-  margin-bottom: 24px;
+  margin-bottom: 0;
 }
 
-.form-item {
-  margin-bottom: 24px;
+:deep(.el-form-item) {
+  margin-bottom: 18px;
 }
 
-.input-wrapper {
-  position: relative;
+.input-box {
   display: flex;
   align-items: center;
-  background: var(--background-glass);
-  border: 1px solid var(--border-color);
+  background: #FFFFFF;
+  border: 1.5px solid #E4E4ED;
   border-radius: 12px;
-  padding: 4px 16px;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  padding: 2px 16px;
+  transition: all 0.25s ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
 }
 
-.input-wrapper:focus-within {
-  border-color: var(--primary-color);
-  box-shadow: 0 0 0 4px rgba(255, 107, 53, 0.15);
-  background: rgba(255, 107, 53, 0.05);
+.input-box:focus-within {
+  border-color: #6366F1;
+  box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.06);
 }
 
 .input-icon {
-  font-size: 18px;
-  color: var(--text-muted);
+  width: 20px;
+  height: 20px;
+  color: #B0B8C8;
   margin-right: 12px;
   flex-shrink: 0;
+  transition: color 0.25s;
+}
+
+.input-box:focus-within .input-icon {
+  color: #6366F1;
 }
 
 .custom-input {
@@ -334,14 +460,15 @@ const goToRegister = () => {
 :deep(.el-input__inner) {
   background: transparent;
   border: none;
-  color: var(--text-primary);
-  font-weight: 500;
-  height: 44px;
-  line-height: 44px;
+  color: #1E1B4B;
+  font-weight: 400;
+  height: 48px;
+  line-height: 48px;
+  font-size: 15px;
 }
 
 :deep(.el-input__inner::placeholder) {
-  color: var(--text-muted);
+  color: #B0B8C8;
 }
 
 :deep(.el-input__wrapper:hover),
@@ -349,114 +476,191 @@ const goToRegister = () => {
   box-shadow: none !important;
 }
 
-.submit-item {
-  margin-bottom: 0;
-  margin-top: 32px;
+:deep(.el-input__suffix) {
+  color: #B0B8C8;
 }
 
+:deep(.el-input__suffix-inner .el-icon) {
+  color: #B0B8C8;
+}
+
+/* 记住我 & 忘记密码 */
+.form-options {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.remember-me {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  color: #6B7280;
+  font-weight: 500;
+  user-select: none;
+}
+
+.remember-me input[type="checkbox"] {
+  accent-color: #6366F1;
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+}
+
+.forgot-link {
+  font-size: 13px;
+  color: #6366F1;
+  text-decoration: none;
+  font-weight: 600;
+  transition: color 0.2s;
+}
+
+.forgot-link:hover {
+  color: #4F46E5;
+}
+
+/* 提交按钮 */
 .submit-btn {
   width: 100%;
   height: 52px;
-  background: var(--gradient-primary);
+  background: linear-gradient(135deg, #6366F1 0%, #8B5CF6 100%);
   border: none;
   border-radius: 12px;
   color: white;
   font-size: 16px;
   font-weight: 700;
   cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 20px rgba(99, 102, 241, 0.3);
+  letter-spacing: 0.4em;
+  margin-top: 8px;
+}
+
+.submit-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 30px rgba(99, 102, 241, 0.4);
+}
+
+.submit-btn:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: 0 2px 10px rgba(99, 102, 241, 0.3);
+}
+
+.submit-btn:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+/* loading 动效 */
+.btn-loading {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: var(--shadow-glow);
-  position: relative;
-  overflow: hidden;
+  gap: 6px;
 }
 
-.submit-btn::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
-  transition: left 0.5s;
+.loading-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: white;
+  animation: dotBounce 1.4s ease-in-out infinite;
 }
 
-.submit-btn:hover::before {
-  left: 100%;
+.loading-dot:nth-child(2) { animation-delay: 0.16s; }
+.loading-dot:nth-child(3) { animation-delay: 0.32s; }
+
+@keyframes dotBounce {
+  0%, 80%, 100% { transform: scale(0.5); opacity: 0.5; }
+  40% { transform: scale(1); opacity: 1; }
 }
 
-.submit-btn:hover {
-  box-shadow: var(--shadow-lg), 0 0 40px rgba(255, 107, 53, 0.5);
-  transform: translateY(-2px);
-}
-
-.submit-btn i {
-  font-size: 18px;
-  transition: transform 0.3s;
-}
-
-.submit-btn:hover i {
-  transform: translateX(4px);
-}
-
+/* 注册链接 */
 .register-link {
   text-align: center;
-  padding-top: 24px;
-  border-top: 1px solid var(--border-color);
-}
-
-.text {
-  color: var(--text-secondary);
+  margin-top: 28px;
   font-size: 14px;
-  margin-right: 8px;
+  color: #8E8EA0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
 }
 
 .link-btn {
   background: transparent;
   border: none;
-  color: var(--primary-color);
+  color: #6366F1;
   font-weight: 700;
   font-size: 14px;
   cursor: pointer;
-  padding: 8px 12px;
+  padding: 6px 10px;
   border-radius: 8px;
-  transition: all 0.3s ease;
+  transition: all 0.2s;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
 }
 
 .link-btn:hover {
-  background: rgba(255, 107, 53, 0.1);
-  color: var(--hover-color);
-  transform: translateX(4px);
+  background: rgba(99, 102, 241, 0.06);
+  color: #4F46E5;
 }
 
-.link-btn i {
-  transition: transform 0.3s;
+.link-arrow {
+  width: 14px;
+  height: 14px;
+  transition: transform 0.2s;
 }
 
-.link-btn:hover i {
-  transform: translateX(4px);
+.link-btn:hover .link-arrow {
+  transform: translateX(2px);
+}
+
+/* ==================== 响应式 ==================== */
+@media (max-width: 768px) {
+  .brand-panel {
+    display: none;
+  }
+
+  .form-panel {
+    flex: 1;
+    padding: 20px;
+  }
+
+  .form-container {
+    padding: 24px;
+  }
+
+  .form-header h2 {
+    font-size: 26px;
+  }
+
+  .form-header p {
+    font-size: 14px;
+  }
 }
 
 @media (max-width: 480px) {
-  .login-card {
-    padding: 32px 24px;
+  .form-container {
+    padding: 16px;
   }
 
-  .logo-icon {
-    width: 60px;
-    height: 60px;
-    font-size: 30px;
+  .form-header h2 {
+    font-size: 22px;
   }
 
-  .login-header h1 {
-    font-size: 24px;
+  .input-box {
+    padding: 2px 12px;
+    border-radius: 10px;
+  }
+
+  .submit-btn {
+    height: 48px;
+    font-size: 15px;
   }
 }
 </style>

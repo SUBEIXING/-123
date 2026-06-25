@@ -32,6 +32,7 @@
         <mysql.version>8.0.33</mysql.version>
         <lombok.version>1.18.36</lombok.version>
         <jjwt.version>0.9.1</jjwt.version>
+        <logstash-logback-encoder.version>7.3</logstash-logback-encoder.version>
     </properties>
 
     <dependencyManagement>
@@ -103,6 +104,13 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-starter-amqp</artifactId>
                 <version>${spring-boot.version}</version>
+            </dependency>
+
+            <!-- Logstash Logback Encoder (ELK 日志采集) -->
+            <dependency>
+                <groupId>net.logstash.logback</groupId>
+                <artifactId>logstash-logback-encoder</artifactId>
+                <version>${logstash-logback-encoder.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

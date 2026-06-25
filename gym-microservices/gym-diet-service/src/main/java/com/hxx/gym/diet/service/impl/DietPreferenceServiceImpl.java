@@ -37,13 +37,17 @@ public class DietPreferenceServiceImpl implements DietPreferenceService {
             stmt.executeUpdate(createDietPreferenceTable);
             
             // 创建饮食记录表
-            String createDietaryRecordTable = "CREATE TABLE IF NOT EXISTS dietary_record (id BIGINT PRIMARY KEY AUTO_INCREMENT, user_id BIGINT NOT NULL, meal_type VARCHAR(50) NOT NULL, food_name VARCHAR(100) NOT NULL, calories DOUBLE, protein DOUBLE, carbohydrate DOUBLE, fat DOUBLE, portion_size DOUBLE, unit VARCHAR(20), meal_time DATETIME NOT NULL, notes TEXT, create_time DATETIME DEFAULT CURRENT_TIMESTAMP, update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, INDEX idx_user_id (user_id), INDEX idx_meal_time (meal_time))";
+            String createDietaryRecordTable = "CREATE TABLE IF NOT EXISTS dietary_record (id BIGINT PRIMARY KEY AUTO_INCREMENT, user_id BIGINT NOT NULL, meal_type VARCHAR(50) NOT NULL, food_name VARCHAR(100) NOT NULL, calories DOUBLE, protein DOUBLE, carbohydrate DOUBLE, fat DOUBLE, servings DOUBLE DEFAULT 1, record_date DATETIME DEFAULT CURRENT_TIMESTAMP, notes TEXT, create_time DATETIME DEFAULT CURRENT_TIMESTAMP, update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, INDEX idx_user_id (user_id), INDEX idx_record_date (record_date))";
             stmt.executeUpdate(createDietaryRecordTable);
             
             // 创建饮食分析表
             String createDietAnalysisTable = "CREATE TABLE IF NOT EXISTS diet_analysis (id BIGINT PRIMARY KEY AUTO_INCREMENT, user_id BIGINT NOT NULL, analysis_date DATE NOT NULL, total_calories DOUBLE, total_protein DOUBLE, total_carbohydrate DOUBLE, total_fat DOUBLE, avg_calories_per_day DOUBLE, protein_percentage DOUBLE, carb_percentage DOUBLE, fat_percentage DOUBLE, meal_count INT, analysis_result TEXT, suggestions TEXT, create_time DATETIME DEFAULT CURRENT_TIMESTAMP, INDEX idx_user_id (user_id), INDEX idx_analysis_date (analysis_date))";
             stmt.executeUpdate(createDietAnalysisTable);
-            
+
+            // 创建饮食建议表
+            String createDietaryAdviceTable = "CREATE TABLE IF NOT EXISTS dietary_advice (id BIGINT PRIMARY KEY AUTO_INCREMENT, user_id BIGINT NOT NULL, goal_type VARCHAR(50), training_plan VARCHAR(200), preference VARCHAR(200), daily_calories INT, protein_intake DOUBLE, carbohydrate_intake DOUBLE, fat_intake DOUBLE, advice_content TEXT, create_time DATETIME DEFAULT CURRENT_TIMESTAMP, update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, INDEX idx_user_id (user_id))";
+            stmt.executeUpdate(createDietaryAdviceTable);
+
             System.out.println("数据库表创建成功");
         } catch (Exception e) {
             e.printStackTrace();

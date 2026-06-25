@@ -2,9 +2,6 @@ server:
   port: 8082
 
 spring:
-  config:
-    import: optional:nacos:gym-gateway.yaml
-
   main:
     web-application-type: reactive
 
@@ -17,6 +14,8 @@ spring:
       config:
         server-addr: 127.0.0.1:8848
         file-extension: yaml
+        import-check:
+          enabled: false
     gateway:
       discovery:
         locator:
@@ -41,12 +40,36 @@ spring:
             - Path=/api/multimedia/**
           filters:
             - StripPrefix=1
+        - id: gym-user-service-auth
+          uri: lb://gym-user-service
+          predicates:
+            - Path=/api/user/auth/**
+          filters:
+            - StripPrefix=2
+        - id: gym-user-service-body-data
+          uri: lb://gym-user-service
+          predicates:
+            - Path=/api/user/body-data/**
+          filters:
+            - StripPrefix=2
+        - id: gym-user-service-fitness-goal-user
+          uri: lb://gym-user-service
+          predicates:
+            - Path=/api/user/fitness-goal/**
+          filters:
+            - StripPrefix=2
+        - id: gym-user-service-admin-api
+          uri: lb://gym-user-service
+          predicates:
+            - Path=/api/user/admin/**
+          filters:
+            - StripPrefix=2
         - id: gym-user-service
           uri: lb://gym-user-service
           predicates:
             - Path=/api/user/**
           filters:
-            - StripPrefix=2
+            - StripPrefix=1
         - id: gym-user-service-admin
           uri: lb://gym-user-service
           predicates:
@@ -70,23 +93,87 @@ spring:
           predicates:
             - Path=/api/achievement/**
           filters:
+            - StripPrefix=0
+        - id: gym-training-service-chat-rooms
+          uri: lb://gym-training-service
+          predicates:
+            - Path=/api/training/chat-rooms/**
+          filters:
+            - StripPrefix=2
+        - id: gym-training-service-chat
+          uri: lb://gym-training-service
+          predicates:
+            - Path=/api/training/chat/**
+          filters:
+            - StripPrefix=2
+        - id: gym-training-service-friend-requests
+          uri: lb://gym-training-service
+          predicates:
+            - Path=/api/training/friend-requests/**
+          filters:
+            - StripPrefix=2
+        - id: gym-training-service-feedback
+          uri: lb://gym-training-service
+          predicates:
+            - Path=/api/training/feedback/**
+          filters:
+            - StripPrefix=2
+        - id: gym-training-service-progress
+          uri: lb://gym-training-service
+          predicates:
+            - Path=/api/training/progress/**
+          filters:
+            - StripPrefix=2
+        - id: gym-training-service-users
+          uri: lb://gym-training-service
+          predicates:
+            - Path=/api/training/users/**
+          filters:
+            - StripPrefix=2
+        - id: gym-training-service-analysis
+          uri: lb://gym-training-service
+          predicates:
+            - Path=/api/training/analysis/**
+          filters:
+            - StripPrefix=2
+        - id: gym-training-service-chat-direct
+          uri: lb://gym-training-service
+          predicates:
+            - Path=/api/chat/**
+          filters:
             - StripPrefix=1
+        - id: gym-training-service-plan
+          uri: lb://gym-training-service
+          predicates:
+            - Path=/api/training/plan/**
+          filters:
+            - StripPrefix=0
         - id: gym-training-service
           uri: lb://gym-training-service
           predicates:
             - Path=/api/training/**
           filters:
-            - StripPrefix=2
+            - StripPrefix=0
         - id: gym-diet-service-nutrition
           uri: lb://gym-diet-service
           predicates:
             - Path=/api/nutrition/**
+        - id: gym-diet-service-advice-direct
+          uri: lb://gym-diet-service
+          predicates:
+            - Path=/api/diet/advice/**
+          filters:
+            - StripPrefix=0
+        - id: gym-diet-service-preference-direct
+          uri: lb://gym-diet-service
+          predicates:
+            - Path=/api/diet/preference/**
+          filters:
+            - StripPrefix=0
         - id: gym-diet-service
           uri: lb://gym-diet-service
           predicates:
             - Path=/api/diet/**
-          filters:
-            - StripPrefix=2
         - id: gym-diet-service-advice
           uri: lb://gym-diet-service
           predicates:
@@ -99,8 +186,7 @@ spring:
           predicates:
             - Path=/api/dietary-records/**
           filters:
-            - StripPrefix=1
-            - RewritePath=/dietary-records/?(?<segment>.*), /record/${segment}
+            - RewritePath=/api/dietary-records/?(?<segment>.*), /api/diet/record/${segment}
         - id: gym-diet-service-preferences
           uri: lb://gym-diet-service
           predicates:
@@ -112,34 +198,70 @@ spring:
           uri: lb://gym-diet-service
           predicates:
             - Path=/api/dietary-analysis/**
-          filters:
-            - StripPrefix=1
-            - RewritePath=/dietary-analysis/?(?<segment>.*), /analysis/${segment}
-        - id: gym-diet-service-coach
+        - id: gym-diet-service-coach-advice
           uri: lb://gym-diet-service
           predicates:
-            - Path=/api/coach/diet/**
+            - Path=/api/coach/diet/advice/**
           filters:
-            - StripPrefix=2
+            - StripPrefix=3
+            - RewritePath=/advice/?(?<segment>.*), /advice/${segment}
+        - id: gym-diet-service-coach-record
+          uri: lb://gym-diet-service
+          predicates:
+            - Path=/api/coach/diet/record/**
+          filters:
+            - RewritePath=/api/coach/diet/record/?(?<segment>.*), /api/diet/record/${segment}
+        - id: gym-diet-service-coach-analysis
+          uri: lb://gym-diet-service
+          predicates:
+            - Path=/api/coach/diet/analysis/**
+          filters:
+            - RewritePath=/api/coach/diet/analysis/?(?<segment>.*), /api/dietary-analysis/${segment}
+        - id: gym-diet-service-coach-preference
+          uri: lb://gym-diet-service
+          predicates:
+            - Path=/api/coach/diet/preference/**
+          filters:
+            - StripPrefix=3
+            - RewritePath=/preference/?(?<segment>.*), /preference/${segment}
         - id: gym-ai-service
           uri: lb://gym-ai-service
           predicates:
             - Path=/api/ai/**
           filters:
-            - StripPrefix=2
+            - StripPrefix=0
+        - id: gym-training-service-uploads
+          uri: lb://gym-training-service
+          predicates:
+            - Path=/uploads/**
+          filters:
+            - StripPrefix=0
         - id: gym-training-service-websocket
           uri: lb://gym-training-service
           predicates:
             - Path=/ws/**
+            - Header=Upgrade, websocket
+            - Header=Connection, Upgrade
           filters:
-            - StripPrefix=0
+            - RewritePath=/ws/?(?<segment>.*), /ws/${segment}
+        - id: gym-training-service-websocket-fallback
+          uri: lb://gym-training-service
+          predicates:
+            - Path=/ws/**
+          filters:
+            - RewritePath=/ws/?(?<segment>.*), /ws/${segment}
       # 配置WebSocket超时时间
       httpclient:
-        connect-timeout: 10000
-        response-timeout: 60000
+        connect-timeout: 30000
+        response-timeout: 300000
         # 配置WebSocket支持
         websocket:
           enabled: true
+          max-frame-payload-length: 10485760
+      # 配置响应超时
+      http-timeout:
+        response-timeout: 300000
+        connect-timeout: 30000
 
 # 配置负载均衡策略
 gym-training-service:

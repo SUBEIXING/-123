@@ -23,4 +23,28 @@ public class RabbitMqConfig {
                 .to(dietExchange())
                 .with(MqConstants.ROUTING_DIET_ADVICE_GENERATED);
     }
+
+    @Bean
+    public Queue dietRecordCreatedQueue() {
+        return QueueBuilder.durable(MqConstants.QUEUE_DIET_RECORD_CREATED).build();
+    }
+
+    @Bean
+    public Binding bindDietRecordCreated() {
+        return BindingBuilder.bind(dietRecordCreatedQueue())
+                .to(dietExchange())
+                .with(MqConstants.ROUTING_DIET_RECORD_CREATED);
+    }
+
+    @Bean
+    public Queue dietAnalysisCompletedQueue() {
+        return QueueBuilder.durable(MqConstants.QUEUE_DIET_ANALYSIS_COMPLETED).build();
+    }
+
+    @Bean
+    public Binding bindDietAnalysisCompleted() {
+        return BindingBuilder.bind(dietAnalysisCompletedQueue())
+                .to(dietExchange())
+                .with(MqConstants.ROUTING_DIET_ANALYSIS_COMPLETED);
+    }
 }

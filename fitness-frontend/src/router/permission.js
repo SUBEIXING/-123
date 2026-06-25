@@ -5,7 +5,7 @@ import { ElMessage } from 'element-plus'
 import { get } from '../utils/axios'
 
 // 白名单路由，无需登录即可访问
-const whiteList = ['/login', '/register']
+const whiteList = ['/login', '/register', '/intro']
 
 // 路由守卫
 router.beforeEach(async (to, from, next) => {
@@ -33,12 +33,13 @@ router.beforeEach(async (to, from, next) => {
         try {
           // 角色不存在，调用API获取用户信息
           const response = await get('/api/user/auth/current-user')
-          if (response) {
-            userStore.setUserInfo(response)
-            userStore.setRole(response.role)
+          if (response && response.data) {
+            const userData = response.data
+            userStore.setUserInfo(userData)
+            userStore.setRole(userData.role || 'USER')
             // 重新检查权限
-            if (checkPermission(to, response.role)) {
-              next()
+            if (checkPermission(to, userData.role || 'USER')) {
+              next({ ...to, replace: true })
             } else {
               ElMessage.error('您没有权限访问该页面')
               next({ path: '/user/profile' })
@@ -69,6 +70,9 @@ router.beforeEach(async (to, from, next) => {
 // 检查权限
 function checkPermission(to, role) {
   // 公共路由，所有角色均可访问
+  if (whiteList.includes(to.path)) {
+    return true
+  }
   if (to.path.startsWith('/user')) {
     return true
   }

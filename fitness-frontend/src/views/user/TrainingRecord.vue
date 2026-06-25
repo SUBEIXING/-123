@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
 import { ElMessage, ElMessageBox, ElIcon } from 'element-plus'
-import { Loading } from '@element-plus/icons-vue'
+import { Loading, ArrowLeft } from '@element-plus/icons-vue'
 import { post, get } from '../../utils/axios'
 
 // 训练强度选项
@@ -19,7 +19,7 @@ const selectedPlan = ref(null)
 
 // 训练记录表单
 const trainingRecordForm = ref({
-  userId: localStorage.getItem('userId') || 1,
+  userId: localStorage.getItem('userId') || '',
   planId: null,
   exerciseDate: new Date().toISOString().split('T')[0],
   duration: 45,
@@ -113,7 +113,8 @@ const todayPlan = computed(() => {
 // 加载训练计划
 const loadTrainingPlans = async () => {
   try {
-    const userId = localStorage.getItem('userId') || 1
+    const userId = localStorage.getItem('userId')
+    if (!userId) { ElMessage.error('用户未登录'); return }
     const response = await get(`/api/training/plan/user/${userId}`)
     trainingRecordForm.value.userId = userId
     trainingPlanList.value = Array.isArray(response.data) ? response.data : []
@@ -540,7 +541,8 @@ const backToPlanSelection = () => {
 // 加载训练记录
 const loadTrainingRecords = async () => {
   try {
-    const userId = localStorage.getItem('userId') || 1
+    const userId = localStorage.getItem('userId')
+    if (!userId) { ElMessage.error('用户未登录'); return }
     const response = await get(`/api/training/record/user/${userId}`)
     trainingRecordList.value = Array.isArray(response.data) ? response.data : []
   } catch (error) {
@@ -588,7 +590,7 @@ const getAIResponse = async () => {
     })
     
     // 调用后端AI代理接口
-    const url = '/ai/chat'
+    const url = '/api/ai/chat'
     
     // 使用AbortController来支持取消请求
     const controller = new AbortController()
@@ -702,7 +704,7 @@ const sendFollowUpQuestion = async () => {
       })
       
       // 调用后端AI代理接口
-      const url = '/ai/chat'
+      const url = '/api/ai/chat'
       
       // 使用AbortController来支持取消请求
       const controller = new AbortController()
@@ -799,7 +801,7 @@ const submitTrainingRecord = async (isCheckIn = false) => {
     }
     
     // 重置表单，但保持计划选择
-    const currentUserId = localStorage.getItem('userId') || 1
+    const currentUserId = localStorage.getItem('userId') || ''
     trainingRecordForm.value = {
       userId: currentUserId,
       planId: selectedPlan.value?.id,
@@ -1255,7 +1257,7 @@ onMounted(() => {
 <style scoped>
 .training-record-container {
   min-height: 100vh;
-  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+  background: linear-gradient(135deg, #FFFFFF 0%, #F8F9FB 50%, #F0EEFF 100%);
   padding: 20px;
 }
 
@@ -1269,9 +1271,9 @@ onMounted(() => {
 .page-title {
   font-size: 28px;
   font-weight: 700;
-  color: #ffffff;
+  color: #1A1A2E;
   margin: 0;
-  text-shadow: 0 2px 10px rgba(255, 107, 53, 0.3);
+  text-shadow: 0 2px 10px rgba(124, 111, 247, 0.3);
 }
 
 .back-btn-wrapper {
@@ -1280,22 +1282,22 @@ onMounted(() => {
 }
 
 .back-btn {
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: rgba(255, 255, 255, 0.8);
+  background: rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(124, 111, 247, 0.15);
+  color: #1A1A2E;
   padding: 10px 20px;
   border-radius: 10px;
   font-weight: 600;
 }
 
 .glass-card {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(124, 111, 247, 0.05);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(0, 0, 0, 0.06);
   padding: 24px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
   margin-bottom: 20px;
 }
 
@@ -1309,16 +1311,16 @@ onMounted(() => {
 .card-header h3 {
   font-size: 20px;
   font-weight: 600;
-  color: #ffffff;
+  color: #1A1A2E;
   margin: 0;
 }
 
 .day-badge {
   padding: 6px 16px;
-  background: linear-gradient(135deg, rgba(255, 107, 53, 0.2) 0%, rgba(255, 210, 63, 0.2) 100%);
-  border: 1px solid rgba(255, 107, 53, 0.3);
+  background: linear-gradient(135deg, rgba(124, 111, 247, 0.2) 0%, rgba(255, 210, 63, 0.2) 100%);
+  border: 1px solid rgba(124, 111, 247, 0.3);
   border-radius: 20px;
-  color: #ff6b35;
+  color: #7C6FF7;
   font-weight: 600;
 }
 
@@ -1331,13 +1333,13 @@ onMounted(() => {
 .empty-icon-wrapper {
   width: 60px;
   height: 60px;
-  background: rgba(255, 107, 53, 0.1);
+  background: rgba(124, 111, 247, 0.1);
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   margin: 0 auto 16px;
-  border: 2px solid rgba(255, 107, 53, 0.3);
+  border: 2px solid rgba(124, 111, 247, 0.3);
 }
 
 .empty-icon {
@@ -1345,7 +1347,7 @@ onMounted(() => {
 }
 
 .empty-state p {
-  color: rgba(255, 255, 255, 0.6);
+  color: #8E8EA0;
   margin: 0;
 }
 
@@ -1359,7 +1361,7 @@ onMounted(() => {
 .plan-card {
   background: rgba(255, 255, 255, 0.05);
   border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(0, 0, 0, 0.06);
   padding: 20px;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -1367,13 +1369,13 @@ onMounted(() => {
 
 .plan-card:hover {
   transform: translateY(-4px);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3);
-  border-color: rgba(255, 107, 53, 0.3);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.08);
+  border-color: rgba(124, 111, 247, 0.3);
 }
 
 .plan-card.selected {
-  border-color: #ff6b35;
-  background: linear-gradient(135deg, rgba(255, 107, 53, 0.1) 0%, rgba(255, 210, 63, 0.05) 100%);
+  border-color: #7C6FF7;
+  background: linear-gradient(135deg, rgba(124, 111, 247, 0.1) 0%, rgba(255, 210, 63, 0.05) 100%);
 }
 
 .plan-header {
@@ -1386,7 +1388,7 @@ onMounted(() => {
 .plan-header h4 {
   font-size: 18px;
   font-weight: 600;
-  color: #ffffff;
+  color: #1A1A2E;
   margin: 0;
 }
 
@@ -1405,13 +1407,13 @@ onMounted(() => {
 }
 
 .plan-description {
-  color: rgba(255, 255, 255, 0.7);
+  color: #5A6070;
   font-size: 14px;
   margin: 0 0 12px 0;
 }
 
 .plan-meta {
-  color: rgba(255, 255, 255, 0.5);
+  color: #8E8EA0;
   font-size: 13px;
   margin-bottom: 16px;
 }
@@ -1433,14 +1435,14 @@ onMounted(() => {
 }
 
 .select-btn {
-  background: linear-gradient(135deg, #ff6b35 0%, #ff8c42 100%);
+  background: linear-gradient(135deg, #7C6FF7 0%, #9B8FFF 100%);
   color: white;
 }
 
 .detail-btn {
-  background: rgba(255, 255, 255, 0.1);
-  color: rgba(255, 255, 255, 0.8);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.06);
+  color: #1A1A2E;
+  border: 1px solid rgba(124, 111, 247, 0.15);
 }
 
 /* 统计卡片 */
@@ -1452,10 +1454,10 @@ onMounted(() => {
 }
 
 .stat-card {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(124, 111, 247, 0.05);
   backdrop-filter: blur(20px);
   border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(0, 0, 0, 0.06);
   padding: 20px;
   text-align: center;
   transition: all 0.3s ease;
@@ -1463,7 +1465,7 @@ onMounted(() => {
 
 .stat-card:hover {
   transform: translateY(-4px);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.08);
 }
 
 .stat-icon {
@@ -1474,13 +1476,13 @@ onMounted(() => {
 .stat-value {
   font-size: 36px;
   font-weight: 700;
-  color: #ffffff;
+  color: #1A1A2E;
   margin-bottom: 6px;
 }
 
 .stat-label {
   font-size: 14px;
-  color: rgba(255, 255, 255, 0.6);
+  color: #8E8EA0;
 }
 
 /* 训练项列表 */
@@ -1494,7 +1496,7 @@ onMounted(() => {
   background: rgba(255, 255, 255, 0.05);
   border-radius: 14px;
   padding: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(0, 0, 0, 0.06);
 }
 
 .exercise-header {
@@ -1507,7 +1509,7 @@ onMounted(() => {
 .exercise-header h4 {
   font-size: 16px;
   font-weight: 600;
-  color: #ffffff;
+  color: #1A1A2E;
   margin: 0;
 }
 
@@ -1516,8 +1518,8 @@ onMounted(() => {
   border-radius: 20px;
   font-size: 14px;
   font-weight: 600;
-  background: rgba(255, 107, 53, 0.2);
-  color: #ff6b35;
+  background: rgba(124, 111, 247, 0.2);
+  color: #7C6FF7;
 }
 
 .completion-badge.completed {
@@ -1543,24 +1545,24 @@ onMounted(() => {
 
 .input-group label {
   font-size: 14px;
-  color: rgba(255, 255, 255, 0.6);
+  color: #8E8EA0;
 }
 
 .input-group span {
   font-size: 14px;
   font-weight: 600;
-  color: #ffffff;
+  color: #1A1A2E;
 }
 
 .dark-input {
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: #ffffff;
+  background: rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(124, 111, 247, 0.15);
+  color: #1A1A2E;
   border-radius: 8px;
 }
 
 .dark-input::placeholder {
-  color: rgba(255, 255, 255, 0.5);
+  color: #8E8EA0;
 }
 
 .exercise-slider {
@@ -1572,13 +1574,13 @@ onMounted(() => {
   justify-content: space-between;
   margin-bottom: 8px;
   font-size: 14px;
-  color: rgba(255, 255, 255, 0.7);
+  color: #5A6070;
 }
 
 .slider-track {
   position: relative;
   height: 8px;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.06);
   border-radius: 4px;
 }
 
@@ -1587,7 +1589,7 @@ onMounted(() => {
   left: 0;
   top: 0;
   height: 100%;
-  background: linear-gradient(90deg, #ff6b35 0%, #ffd23f 100%);
+  background: linear-gradient(90deg, #7C6FF7 0%, #ffd23f 100%);
   border-radius: 4px;
   transition: width 0.3s ease;
 }
@@ -1629,7 +1631,7 @@ onMounted(() => {
 }
 
 .analysis-card p {
-  color: rgba(255, 255, 255, 0.8);
+  color: #1A1A2E;
   line-height: 1.6;
   margin: 0;
 }
@@ -1656,20 +1658,20 @@ onMounted(() => {
 .form-group label {
   font-size: 14px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.8);
+  color: #1A1A2E;
 }
 
 .form-value {
   padding: 12px 14px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(124, 111, 247, 0.05);
   border-radius: 10px;
-  color: #ffffff;
+  color: #1A1A2E;
   font-weight: 600;
 }
 
 .dark-select :deep(.el-select__wrapper) {
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(124, 111, 247, 0.15);
 }
 
 .form-actions {
@@ -1679,7 +1681,7 @@ onMounted(() => {
 }
 
 .submit-btn {
-  background: linear-gradient(135deg, #ff6b35 0%, #ff8c42 100%);
+  background: linear-gradient(135deg, #7C6FF7 0%, #9B8FFF 100%);
   border: none;
   color: white;
   padding: 12px 32px;
@@ -1706,9 +1708,9 @@ onMounted(() => {
 }
 
 .loading-btn {
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: rgba(255, 255, 255, 0.5);
+  background: rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(124, 111, 247, 0.15);
+  color: #8E8EA0;
   padding: 12px 32px;
   border-radius: 10px;
 }
@@ -1735,12 +1737,12 @@ onMounted(() => {
 .response-header h4 {
   font-size: 16px;
   font-weight: 600;
-  color: #ff6b35;
+  color: #7C6FF7;
   margin: 0;
 }
 
 .ai-response p {
-  color: rgba(255, 255, 255, 0.8);
+  color: #1A1A2E;
   line-height: 1.6;
   margin: 0;
 }
@@ -1774,10 +1776,10 @@ onMounted(() => {
   grid-template-columns: 120px 100px 100px 100px 1fr 150px 80px;
   gap: 12px;
   padding: 12px 16px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(124, 111, 247, 0.05);
   border-radius: 8px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.8);
+  color: #1A1A2E;
   font-size: 14px;
   margin-bottom: 8px;
 }
@@ -1788,7 +1790,7 @@ onMounted(() => {
   gap: 12px;
   padding: 12px 16px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  color: rgba(255, 255, 255, 0.8);
+  color: #1A1A2E;
   font-size: 14px;
   align-items: center;
 }
@@ -1802,8 +1804,8 @@ onMounted(() => {
   border-radius: 20px;
   font-size: 12px;
   font-weight: 500;
-  background: rgba(255, 107, 53, 0.2);
-  color: #ff6b35;
+  background: rgba(124, 111, 247, 0.2);
+  color: #7C6FF7;
   text-align: center;
 }
 
@@ -1813,7 +1815,7 @@ onMounted(() => {
 }
 
 .notes {
-  color: rgba(255, 255, 255, 0.6);
+  color: #8E8EA0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

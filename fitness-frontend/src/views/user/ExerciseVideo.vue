@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed, watch, nextTick } from 'vue'
-import { ElMessage } from 'element-plus'
-import { get, post } from '../../utils/axios'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { get, post, put, del } from '../../utils/axios'
 import Player from 'xgplayer'
 import 'xgplayer/dist/index.min.css'
 
@@ -11,7 +11,21 @@ const initLoading = ref(false)
 const selectedVideo = ref<any>(null)
 const dialogVisible = ref(false)
 const player = ref<any>(null)
-const playerRef = ref<HTMLElement | null>(null)
+
+const uploadDialogVisible = ref(false)
+const uploadLoading = ref(false)
+const uploadForm = ref({
+  exerciseName: '',
+  videoTitle: '',
+  description: '',
+  difficultyLevel: '初级',
+  targetMuscles: '',
+  duration: 0
+})
+const videoFile = ref<File | null>(null)
+const fileList = ref<any[]>([])
+
+const difficultyOptions = ['初级', '中级', '高级']
 
 const loadVideos = async () => {
   try {
@@ -28,8 +42,8 @@ const loadVideos = async () => {
 const initVideos = async () => {
   try {
     initLoading.value = true
-    await post('/api/multimedia/videos/init', {})
-    ElMessage.success('视频初始化成功')
+    await post('/api/multimedia/videos/init?force=true', {})
+    ElMessage.success('视频初始化成功（已替换为真实训练视频）')
     await loadVideos()
   } catch (error: any) {
     ElMessage.error('初始化视频失败: ' + (error.message || '未知错误'))
@@ -59,6 +73,83 @@ const likeVideo = async (video: any) => {
   }
 }
 
+const deleteVideo = async (video: any) => {
+  try {
+    await ElMessageBox.confirm('确定要删除该视频吗？', '确认删除', {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning'
+    })
+    await del(`/api/multimedia/videos/${video.id}`)
+    ElMessage.success('视频删除成功')
+    await loadVideos()
+  } catch (error: any) {
+    if (error !== 'cancel') {
+      ElMessage.error('删除失败: ' + (error.message || '未知错误'))
+    }
+  }
+}
+
+const openUploadDialog = () => {
+  uploadForm.value = {
+    exerciseName: '',
+    videoTitle: '',
+    description: '',
+    difficultyLevel: '初级',
+    targetMuscles: '',
+    duration: 0
+  }
+  videoFile.value = null
+  fileList.value = []
+  uploadDialogVisible.value = true
+}
+
+const handleFileChange = (file: any) => {
+  videoFile.value = file.raw
+}
+
+const handleUpload = async () => {
+  if (!videoFile.value) {
+    ElMessage.warning('请选择视频文件')
+    return
+  }
+  if (!uploadForm.value.exerciseName) {
+    ElMessage.warning('请输入动作名称')
+    return
+  }
+  if (!uploadForm.value.videoTitle) {
+    ElMessage.warning('请输入视频标题')
+    return
+  }
+  if (!uploadForm.value.targetMuscles) {
+    ElMessage.warning('请输入目标肌群')
+    return
+  }
+
+  try {
+    uploadLoading.value = true
+    const formData = new FormData()
+    formData.append('file', videoFile.value)
+    formData.append('exerciseName', uploadForm.value.exerciseName)
+    formData.append('videoTitle', uploadForm.value.videoTitle)
+    formData.append('description', uploadForm.value.description || '')
+    formData.append('difficultyLevel', uploadForm.value.difficultyLevel)
+    formData.append('targetMuscles', uploadForm.value.targetMuscles)
+    formData.append('duration', String(uploadForm.value.duration || 0))
+
+    await post('/api/multimedia/videos/upload', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
+    ElMessage.success('视频上传成功')
+    uploadDialogVisible.value = false
+    await loadVideos()
+  } catch (error: any) {
+    ElMessage.error('上传失败: ' + (error.message || '未知错误'))
+  } finally {
+    uploadLoading.value = false
+  }
+}
+
 const getDifficultyType = (level: string) => {
   const types: Record<string, string> = {
     '初级': 'success',
@@ -75,41 +166,35 @@ const formatDuration = (seconds: number) => {
   return `${minutes}分${secs}秒`
 }
 
-// 初始化播放器
 const initPlayer = () => {
   if (!selectedVideo.value) return
-  
-  // 销毁旧的播放器实例
+
   if (player.value) {
     player.value.destroy()
   }
-  
-  // 计算播放器高度，保持 16:9 的宽高比
+
   const playerContainer = document.getElementById('video-player')
   if (!playerContainer) return
-  
-  // 获取父容器的宽度，确保播放器占满整个容器
+
   const parentContainer = playerContainer.parentElement
   const containerWidth = parentContainer ? parentContainer.offsetWidth : playerContainer.offsetWidth
   const playerHeight = Math.round(containerWidth * 9 / 16)
-  
-  // 创建新的播放器实例
+
   player.value = new Player({
     id: 'video-player',
-    url: selectedVideo.value.videoUrl || `https://vjs.zencdn.net/v/oceans.mp4`, // 使用实际视频URL或示例URL
+    url: selectedVideo.value.videoUrl || `https://www.w3schools.com/html/mov_bbb.mp4`,
     width: '100%',
     height: playerHeight,
-    autoplay: false, // 关闭自动播放，避免浏览器限制
+    autoplay: false,
     volume: 0.6,
     playbackRate: [0.5, 0.75, 1, 1.25, 1.5, 2],
     lang: 'zh-CN',
     ignores: ['fullscreen'],
     controls: true,
-    fluid: true, // 开启自适应，自动适配容器
-    responsive: true // 响应式适配
+    fluid: true,
+    responsive: true
   })
-  
-  // 手动触发播放
+
   setTimeout(() => {
     if (player.value) {
       player.value.play()
@@ -117,7 +202,6 @@ const initPlayer = () => {
   }, 500)
 }
 
-// 监听窗口变化，实时适配
 const handleResize = () => {
   if (dialogVisible.value && selectedVideo.value) {
     nextTick(() => {
@@ -126,10 +210,8 @@ const handleResize = () => {
   }
 }
 
-// 监听对话框可见性变化
 watch(dialogVisible, (newVal) => {
   if (newVal && selectedVideo.value) {
-    // 等待DOM更新后再初始化播放器
     nextTick(() => {
       initPlayer()
     })
@@ -139,23 +221,19 @@ watch(dialogVisible, (newVal) => {
   }
 })
 
-// 监听选中视频变化
 watch(selectedVideo, (newVal) => {
   if (newVal && dialogVisible.value) {
-    // 等待DOM更新后再初始化播放器
     nextTick(() => {
       initPlayer()
     })
   }
 })
 
-// 页面加载时初始化
 onMounted(() => {
   loadVideos()
   window.addEventListener('resize', handleResize)
 })
 
-// 页面卸载时清理
 onUnmounted(() => {
   if (player.value) {
     player.value.destroy()
@@ -170,36 +248,40 @@ onUnmounted(() => {
       <template #header>
         <div class="card-header">
           <span>动作视频库</span>
-          <el-button type="primary" @click="initVideos" :loading="initLoading">
-            初始化视频
-          </el-button>
+          <div class="header-actions">
+            <el-button type="success" @click="openUploadDialog">
+              上传视频
+            </el-button>
+            <el-button type="primary" @click="initVideos" :loading="initLoading">
+              初始化视频
+            </el-button>
+          </div>
         </div>
       </template>
-      
+
       <el-skeleton v-if="loading" :rows="5" animated />
-      
+
       <div v-else class="video-content">
-        <el-empty v-if="videos.length === 0" description="暂无视频数据">
+        <el-empty v-if="videos.length === 0" description="暂无视频数据，点击初始化加载真实训练视频">
           <el-button type="primary" @click="initVideos">
-            初始化视频
+            加载训练视频
           </el-button>
         </el-empty>
-        
+
         <div v-else class="video-grid">
-          <el-card 
-            v-for="video in videos" 
-            :key="video.id" 
+          <el-card
+            v-for="video in videos"
+            :key="video.id"
             class="video-item"
             shadow="hover"
-            @click="viewVideo(video)"
           >
-            <div class="video-cover">
+            <div class="video-cover" @click="viewVideo(video)">
               <div class="cover-placeholder">
                 <span class="play-icon">▶</span>
               </div>
               <div class="video-duration">{{ formatDuration(video.duration) }}</div>
             </div>
-            <div class="video-info">
+            <div class="video-info" @click="viewVideo(video)">
               <h4>{{ video.exerciseName }}</h4>
               <p class="video-title">{{ video.videoTitle }}</p>
               <div class="video-meta">
@@ -213,11 +295,16 @@ onUnmounted(() => {
                 <span><i class="el-icon-star-on"></i> {{ video.likeCount || 0 }}</span>
               </div>
             </div>
+            <div class="video-actions">
+              <el-button type="danger" size="small" @click.stop="deleteVideo(video)">
+                删除
+              </el-button>
+            </div>
           </el-card>
         </div>
       </div>
     </el-card>
-    
+
     <el-dialog v-model="dialogVisible" title="视频详情" width="80%" :fullscreen="false">
       <div v-if="selectedVideo" class="video-detail">
         <div class="video-player">
@@ -249,6 +336,52 @@ onUnmounted(() => {
         </div>
       </div>
     </el-dialog>
+
+    <el-dialog v-model="uploadDialogVisible" title="上传训练视频" width="600px">
+      <el-form :model="uploadForm" label-width="100px">
+        <el-form-item label="视频文件" required>
+          <el-upload
+            v-model:file-list="fileList"
+            :limit="1"
+            :auto-upload="false"
+            accept="video/*"
+            :on-change="handleFileChange"
+            drag
+          >
+            <div class="upload-placeholder">
+              <span class="upload-icon">+</span>
+              <p>点击或拖拽视频文件到此处</p>
+            </div>
+          </el-upload>
+        </el-form-item>
+        <el-form-item label="动作名称" required>
+          <el-input v-model="uploadForm.exerciseName" placeholder="如：深蹲、卧推" />
+        </el-form-item>
+        <el-form-item label="视频标题" required>
+          <el-input v-model="uploadForm.videoTitle" placeholder="视频标题" />
+        </el-form-item>
+        <el-form-item label="视频描述">
+          <el-input v-model="uploadForm.description" type="textarea" :rows="3" placeholder="视频描述（可选）" />
+        </el-form-item>
+        <el-form-item label="难度等级">
+          <el-select v-model="uploadForm.difficultyLevel">
+            <el-option v-for="d in difficultyOptions" :key="d" :label="d" :value="d" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="目标肌群" required>
+          <el-input v-model="uploadForm.targetMuscles" placeholder="如：胸肌、腿部" />
+        </el-form-item>
+        <el-form-item label="时长(秒)">
+          <el-input-number v-model="uploadForm.duration" :min="0" placeholder="视频时长（秒）" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="uploadDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="handleUpload" :loading="uploadLoading">
+          上传
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -261,6 +394,11 @@ onUnmounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+}
+
+.header-actions {
+  display: flex;
+  gap: 10px;
 }
 
 .video-content {
@@ -354,6 +492,12 @@ onUnmounted(() => {
   gap: 5px;
 }
 
+.video-actions {
+  padding-top: 10px;
+  text-align: right;
+  border-top: 1px solid #ebeef5;
+}
+
 .video-detail {
   padding: 10px 0;
 }
@@ -441,5 +585,20 @@ onUnmounted(() => {
 
 .detail-actions {
   text-align: center;
+}
+
+.upload-placeholder {
+  text-align: center;
+  padding: 20px;
+}
+
+.upload-icon {
+  font-size: 48px;
+  color: #c0c4cc;
+}
+
+.upload-placeholder p {
+  color: #909399;
+  font-size: 14px;
 }
 </style>

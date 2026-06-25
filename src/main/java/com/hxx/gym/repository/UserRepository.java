@@ -20,4 +20,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
     List<User> findByRole(String role);
     // 根据教练申请状态查询用户
     List<User> findByCoachApplicationStatus(String coachApplicationStatus);
+    // 根据用户状态查询
+    List<User> findByStatus(String status);
 }

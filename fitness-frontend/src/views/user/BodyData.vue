@@ -59,42 +59,40 @@ const calculateHealthStatus = () => {
 
 const loadBodyData = async () => {
   try {
-    const userId = userStore.userInfo?.userId || userStore.userInfo?.id || localStorage.getItem('userId') || 1
+    const userId = userStore.userId
+    if (!userId) {
+      console.log('用户未登录，跳过加载身体数据')
+      return
+    }
     const response = await get(`/api/user/body-data/user/${userId}`, { _t: Date.now() })
-    
-    if (response === null || response === undefined) {
-      ElMessage.error('加载身体数据失败')
-      bodyDataList.value = []
-      return
+    console.log('loadBodyData 原始响应:', JSON.stringify(response))
+    console.log('loadBodyData response.data:', JSON.stringify(response?.data))
+
+    const data = Array.isArray(response) ? response : (response?.data || [])
+    console.log('loadBodyData 解析后data:', JSON.stringify(data))
+    // 后端返回空时不覆盖本地已有数据
+    if (Array.isArray(data) && data.length > 0) {
+      bodyDataList.value = data
     }
-    
-    const data = response.data
-    
-    if (data === null || data === undefined) {
-      ElMessage.error('加载身体数据失败')
-      bodyDataList.value = []
-      return
-    }
-    
-    bodyDataList.value = Array.isArray(data) ? data : []
-    nextTick(() => {
-      renderWeightChart()
-    })
-    if (bodyDataList.value && bodyDataList.value.length > 0) {
+    console.log('loadBodyData bodyDataList.value:', JSON.stringify(bodyDataList.value))
+
+    if (bodyDataList.value.length > 0) {
+      nextTick(() => { renderWeightChart() })
       const latestData = [...bodyDataList.value].sort((a, b) => {
-        return new Date(b.createTime || 0) - new Date(a.createTime || 0)
+        return new Date(b.createTime || 0).getTime() - new Date(a.createTime || 0).getTime()
       })[0]
-      bodyDataForm.value = {
-        ...bodyDataForm.value,
-        height: latestData.height || 175,
-        weight: latestData.weight || 70,
-        bodyFatRate: latestData.bodyFatRate || 18,
-        muscleMass: latestData.muscleMass || 55
+      if (latestData) {
+        bodyDataForm.value = {
+          ...bodyDataForm.value,
+          height: latestData.height || bodyDataForm.value.height,
+          weight: latestData.weight || bodyDataForm.value.weight,
+          bodyFatRate: latestData.bodyFatRate || bodyDataForm.value.bodyFatRate,
+          muscleMass: latestData.muscleMass || bodyDataForm.value.muscleMass
+        }
       }
     }
   } catch (error) {
     console.error('加载身体数据失败:', error)
-    ElMessage.error('加载身体数据失败')
     bodyDataList.value = []
   }
 }
@@ -102,36 +100,44 @@ const loadBodyData = async () => {
 const submitBodyData = async () => {
   console.log('开始提交身体数据')
   try {
-    const userId = userStore.userInfo?.userId || userStore.userInfo?.id || localStorage.getItem('userId') || 1
-    
-    const bodyData = {
-      userId,
-      weight: bodyDataForm.value.weight,
-      height: bodyDataForm.value.height,
-      bodyFatRate: bodyDataForm.value.bodyFatRate,
-      muscleMass: bodyDataForm.value.muscleMass
+    const uid = parseInt(userStore.userId)
+    if (!uid) {
+      ElMessage.error('请先登录')
+      return
     }
-    
+
+    const bodyData = {
+      userId: uid,
+      weight: Number(bodyDataForm.value.weight),
+      height: Number(bodyDataForm.value.height),
+      bodyFatRate: Number(bodyDataForm.value.bodyFatRate),
+      muscleMass: Number(bodyDataForm.value.muscleMass)
+    }
+
+    console.log('提交数据:', bodyData)
     const result = await post('/api/user/body-data', bodyData)
-    
+    console.log('提交结果:', result)
+
     if (result && result.code === 200) {
       ElMessage.success('身体数据提交成功')
-      loadBodyData()
+      // 直接插入本地列表，不依赖 GET 请求（避免布隆过滤器阻塞）
+      const newRecord = {
+        id: Date.now(),
+        userId: uid,
+        weight: Number(bodyDataForm.value.weight),
+        height: Number(bodyDataForm.value.height),
+        bodyFatRate: Number(bodyDataForm.value.bodyFatRate),
+        muscleMass: Number(bodyDataForm.value.muscleMass),
+        createTime: new Date().toISOString()
+      }
+      bodyDataList.value.unshift(newRecord)
+      nextTick(() => { renderWeightChart() })
+    } else {
+      ElMessage.error('提交失败')
     }
   } catch (error) {
     console.error('提交身体数据失败:', error)
-    if (error.response) {
-      const status = error.response.status
-      if (status === 401) {
-        ElMessage.error('提交失败：请先登录')
-      } else if (status === 500) {
-        ElMessage.error('提交失败：服务器内部错误')
-      } else {
-        ElMessage.error(`提交失败：服务器错误 ${status}`)
-      }
-    } else {
-      ElMessage.error('提交失败：无法连接到服务器')
-    }
+    ElMessage.error('提交失败：' + (error.message || '网络错误'))
   }
 }
 
@@ -159,7 +165,7 @@ const renderWeightChart = () => {
       title: {
         text: '身体数据变化趋势',
         left: 'center',
-        textStyle: { color: '#ffffff' }
+        textStyle: { color: '#1A1A2E' }
       },
       grid: {
         left: '1%',
@@ -236,12 +242,12 @@ const renderWeightChart = () => {
     title: {
       text: '身体数据变化趋势',
       left: 'center',
-      textStyle: { color: '#ffffff' }
+      textStyle: { color: '#1A1A2E' }
     },
     tooltip: {
       trigger: 'axis',
-      backgroundColor: 'rgba(26, 26, 46, 0.95)',
-      borderColor: 'rgba(255, 255, 255, 0.1)',
+      backgroundColor: 'rgba(255, 255, 255, 0.95)',
+      borderColor: 'rgba(0, 0, 0, 0.06)',
       textStyle: { color: '#fff' },
       formatter: function(params) {
         let result = params[0].name + '<br/>';
@@ -307,10 +313,10 @@ const renderWeightChart = () => {
         symbolSize: 6,
         lineStyle: {
           width: 2,
-          color: '#ff6b35'
+          color: '#7C6FF7'
         },
         itemStyle: {
-          color: '#ff6b35'
+          color: '#7C6FF7'
         }
       },
       {
@@ -689,7 +695,7 @@ onUnmounted(() => {
 
 .btn-primary:hover {
   transform: translateY(-2px);
-  box-shadow: 0 0 25px rgba(255, 107, 53, 0.5);
+  box-shadow: 0 0 25px rgba(124, 111, 247, 0.5);
 }
 
 .btn-secondary {
@@ -806,12 +812,21 @@ onUnmounted(() => {
   margin-top: 16px;
 }
 
+:deep(.history-table .el-table__body-wrapper),
+:deep(.history-table .el-table__header-wrapper) {
+  overflow-x: auto;
+}
+
+.history-section {
+  overflow: hidden;
+}
+
 :deep(.el-table) {
   background: transparent;
 }
 
 :deep(.el-table__header-wrapper) {
-  background: rgba(255, 107, 53, 0.1);
+  background: rgba(124, 111, 247, 0.1);
 }
 
 :deep(.el-table th) {
@@ -826,8 +841,11 @@ onUnmounted(() => {
 }
 
 :deep(.el-table tr:hover) {
-  background: rgba(255, 107, 53, 0.05);
+  background: rgba(124, 111, 247, 0.05);
 }
+
+:deep(.el-empty__description) { color: #9CA3AF; }
+:deep(.el-empty__image) { opacity: 0.6; }
 
 :deep(.el-empty) {
   color: var(--text-muted);

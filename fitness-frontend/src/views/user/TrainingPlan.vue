@@ -71,7 +71,7 @@ const toggleSelectionBoxes = () => {
 
 const searchPlans = async () => {
   try {
-    const userId = userStore.userInfo?.id || userStore.userInfo?.userId || localStorage.getItem('userId') || 1
+    const userId = userStore.userId
     const response = await get(`/api/training/plan/search?userId=${userId}&keyword=${encodeURIComponent(searchKeyword.value)}`)
     const allTrainingPlans = Array.isArray(response.data) ? response.data : []
     total.value = allTrainingPlans.length
@@ -148,7 +148,7 @@ const allTrainingPlans = ref([])
 
 const loadTrainingPlans = async () => {
   try {
-    const userId = userStore.userInfo?.id || userStore.userInfo?.userId || localStorage.getItem('userId') || 1
+    const userId = userStore.userId
     const response = await get(`/api/training/plan/user/${userId}`)
     allTrainingPlans.value = Array.isArray(response.data) ? response.data : []
     total.value = allTrainingPlans.value.length
@@ -332,7 +332,7 @@ const submitCustomPlan = async () => {
       }))
     }
     
-    const userId = userStore.userInfo?.id || userStore.userInfo?.userId || localStorage.getItem('userId') || 1
+    const userId = userStore.userId
     requestData.trainingPlan.userId = parseInt(userId)
     await post('/api/training/plan/custom', requestData)
     ElMessage.success('自定义训练计划创建成功')
@@ -499,7 +499,7 @@ const submitEditPlan = async () => {
       }))
     }
     
-    const userId = userStore.userInfo?.id || userStore.userInfo?.userId || localStorage.getItem('userId') || 1
+    const userId = userStore.userId
     requestData.trainingPlan.userId = parseInt(userId)
     await post(`/api/training/plan/update/${editingPlanId.value}`, requestData)
     ElMessage.success('训练计划更新成功')
@@ -805,7 +805,7 @@ onMounted(() => {
 
 .btn-primary:hover {
   transform: translateY(-2px);
-  box-shadow: 0 0 25px rgba(255, 107, 53, 0.5);
+  box-shadow: 0 0 25px rgba(124, 111, 247, 0.5);
 }
 
 .btn-secondary {
@@ -936,7 +936,7 @@ onMounted(() => {
 }
 
 :deep(.el-table__header-wrapper) {
-  background: rgba(255, 107, 53, 0.1);
+  background: rgba(124, 111, 247, 0.1);
 }
 
 :deep(.el-table th) {
@@ -951,7 +951,7 @@ onMounted(() => {
 }
 
 :deep(.el-table tr:hover) {
-  background: rgba(255, 107, 53, 0.05);
+  background: rgba(124, 111, 247, 0.05);
 }
 
 .status-tag {
@@ -989,7 +989,7 @@ onMounted(() => {
 }
 
 .action-view {
-  background: rgba(255, 107, 53, 0.1);
+  background: rgba(124, 111, 247, 0.1);
   color: var(--primary-color);
 }
 
@@ -1112,7 +1112,7 @@ onMounted(() => {
 
 .day-label {
   font-size: 8px;
-  color: rgba(255, 255, 255, 0.8);
+  color: #1A1A2E;
 }
 
 .timeline-content {
@@ -1349,7 +1349,7 @@ onMounted(() => {
   align-items: center;
   gap: 8px;
   padding: 8px 16px;
-  background: rgba(255, 107, 53, 0.1);
+  background: rgba(124, 111, 247, 0.1);
   border: 1px solid var(--primary-color);
   border-radius: 8px;
   color: var(--primary-color);

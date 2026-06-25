@@ -8,7 +8,7 @@ const loading = ref(false)
 const error = ref('')
 
 const sendRequestForm = ref({
-  userId: 1,
+  userId: localStorage.getItem('userId') || '',
   friendId: ''
 })
 

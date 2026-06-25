@@ -38,27 +38,20 @@ public class BodyDataServiceImpl implements BodyDataService {
         // 2. 删除缓存（Cache Aside）
         evictCache(CACHE_LATEST + bodyData.getUserId());
         evictCache(CACHE_LIST + bodyData.getUserId());
-        // 3. MQ通知
+        // 3. 布隆过滤器注册（防止queryWithSafe误判不存在）
+        addBloom(CACHE_LATEST + bodyData.getUserId());
+        addBloom(CACHE_LIST + bodyData.getUserId());
+        // 4. MQ通知
         sendMq(() -> mqProducer.sendBodyDataUpdatedMessage(bodyData.getUserId()));
     }
 
     @Override
     public List<BodyData> getBodyDataList(Long userId) {
-        String key = CACHE_LIST + userId;
-        if (cacheUtil != null) {
-            return cacheUtil.queryWithSafe(key, key, List.class,
-                    () -> bodyDataMapper.findByUserId(userId), CACHE_TTL);
-        }
         return bodyDataMapper.findByUserId(userId);
     }
 
     @Override
     public BodyData getLatestBodyData(Long userId) {
-        String key = CACHE_LATEST + userId;
-        if (cacheUtil != null) {
-            return cacheUtil.queryWithSafe(key, key, BodyData.class,
-                    () -> bodyDataMapper.findLatestByUserId(userId), CACHE_TTL);
-        }
         return bodyDataMapper.findLatestByUserId(userId);
     }
 
@@ -75,5 +68,6 @@ public class BodyDataServiceImpl implements BodyDataService {
     }
 
     private void evictCache(String key) { if (cacheUtil != null) cacheUtil.evictCache(key); }
+    private void addBloom(String key) { if (cacheUtil != null) cacheUtil.addToBloom(key); }
     private void sendMq(Runnable task) { if (mqProducer != null) { try { task.run(); } catch (Exception e) {} } }
 }

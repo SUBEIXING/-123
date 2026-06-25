@@ -1,204 +1,313 @@
 package com.hxx.gym.service;
 
-import com.hxx.gym.entity.Achievement;
+import com.hxx.gym.entity.ShareRecord;
 import com.hxx.gym.entity.TrainingRecord;
+import com.hxx.gym.entity.TrainingPlan;
 import com.hxx.gym.entity.UserAchievement;
-import com.hxx.gym.repository.AchievementRepository;
+import com.hxx.gym.repository.ShareRecordRepository;
 import com.hxx.gym.repository.TrainingRecordRepository;
+import com.hxx.gym.repository.TrainingPlanRepository;
 import com.hxx.gym.repository.UserAchievementRepository;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 
+@Slf4j
 @Service
 public class SocialAndIncentiveService {
-    
+
     @Autowired
-    private AchievementRepository achievementRepository;
-    
-    @Autowired
-    private UserAchievementRepository userAchievementRepository;
-    
+    private ShareRecordRepository shareRecordRepository;
+
     @Autowired
     private TrainingRecordRepository trainingRecordRepository;
-    
-    // 初始化成就数据
-    public void initAchievements() {
-        // 检查是否已有成就数据
-        if (achievementRepository.count() > 0) {
-            return;
+
+    @Autowired
+    private TrainingPlanRepository trainingPlanRepository;
+
+    @Autowired
+    private UserAchievementRepository userAchievementRepository;
+
+    /**
+     * 分享训练记录
+     */
+    @Transactional
+    public Map<String, Object> shareTrainingRecord(Long userId, Long recordId, String platform) {
+        log.info("用户{}分享训练记录{}到平台{}", userId, recordId, platform);
+
+        // 检查训练记录是否存在
+        Optional<TrainingRecord> recordOpt = trainingRecordRepository.findById(recordId);
+        if (recordOpt.isEmpty()) {
+            log.error("训练记录{}不存在", recordId);
+            throw new IllegalArgumentException("训练记录不存在");
         }
-        
-        // 创建训练相关成就
-        createAchievement("初出茅庐", "完成第一次训练", "training", "完成1次训练", "icon1.png");
-        createAchievement("坚持不懈", "连续训练7天", "training", "连续训练7天", "icon2.png");
-        createAchievement("训练达人", "完成50次训练", "training", "完成50次训练", "icon3.png");
-        createAchievement("健身大师", "完成100次训练", "training", "完成100次训练", "icon4.png");
-        
-        // 创建营养相关成就
-        createAchievement("健康饮食", "连续7天记录饮食", "nutrition", "连续7天记录饮食", "icon5.png");
-        createAchievement("营养专家", "记录50次饮食", "nutrition", "记录50次饮食", "icon6.png");
-        
-        // 创建连续打卡成就
-        createAchievement("连续打卡3天", "连续3天完成训练", "streak", "连续3天完成训练", "icon7.png");
-        createAchievement("连续打卡14天", "连续14天完成训练", "streak", "连续14天完成训练", "icon8.png");
-        createAchievement("连续打卡30天", "连续30天完成训练", "streak", "连续30天完成训练", "icon9.png");
+
+        TrainingRecord record = recordOpt.get();
+
+        // 生成唯一分享URL
+        String shareToken = UUID.randomUUID().toString();
+        String shareUrl = generateShareUrl("record", shareToken);
+
+        // 创建分享记录
+        ShareRecord shareRecord = new ShareRecord();
+        shareRecord.setUserId(userId);
+        shareRecord.setShareType("TRAINING_RECORD");
+        shareRecord.setTargetId(recordId);
+        shareRecord.setShareUrl(shareUrl);
+        shareRecord.setShareTitle(buildRecordShareTitle(record));
+        shareRecord.setShareContent(buildRecordShareContent(record));
+        shareRecord.setPlatform(platform != null ? platform : "OTHER");
+
+        ShareRecord savedRecord = shareRecordRepository.save(shareRecord);
+        log.info("训练记录分享成功，分享ID: {}", savedRecord.getId());
+
+        // 返回分享信息
+        Map<String, Object> result = new HashMap<>();
+        result.put("success", true);
+        result.put("shareUrl", shareUrl);
+        result.put("shareId", savedRecord.getId());
+        result.put("title", savedRecord.getShareTitle());
+        result.put("content", savedRecord.getShareContent());
+        result.put("platform", savedRecord.getPlatform());
+
+        return result;
     }
-    
-    // 创建成就
-    private void createAchievement(String name, String description, String type, String condition, String icon) {
-        Achievement achievement = new Achievement();
-        achievement.setAchievementName(name);
-        achievement.setDescription(description);
-        achievement.setType(type);
-        achievement.setCondition(condition);
-        achievement.setIcon(icon);
-        achievement.setCreateTime(new Date());
-        achievement.setUpdateTime(new Date());
-        achievementRepository.save(achievement);
+
+    /**
+     * 分享训练计划
+     */
+    @Transactional
+    public Map<String, Object> shareTrainingPlan(Long userId, Long planId, String platform) {
+        log.info("用户{}分享训练计划{}到平台{}", userId, planId, platform);
+
+        // 检查训练计划是否存在
+        Optional<TrainingPlan> planOpt = trainingPlanRepository.findById(planId);
+        if (planOpt.isEmpty()) {
+            log.error("训练计划{}不存在", planId);
+            throw new IllegalArgumentException("训练计划不存在");
+        }
+
+        TrainingPlan plan = planOpt.get();
+
+        // 生成唯一分享URL
+        String shareToken = UUID.randomUUID().toString();
+        String shareUrl = generateShareUrl("plan", shareToken);
+
+        // 创建分享记录
+        ShareRecord shareRecord = new ShareRecord();
+        shareRecord.setUserId(userId);
+        shareRecord.setShareType("TRAINING_PLAN");
+        shareRecord.setTargetId(planId);
+        shareRecord.setShareUrl(shareUrl);
+        shareRecord.setShareTitle(buildPlanShareTitle(plan));
+        shareRecord.setShareContent(buildPlanShareContent(plan));
+        shareRecord.setPlatform(platform != null ? platform : "OTHER");
+
+        ShareRecord savedRecord = shareRecordRepository.save(shareRecord);
+        log.info("训练计划分享成功，分享ID: {}", savedRecord.getId());
+
+        // 返回分享信息
+        Map<String, Object> result = new HashMap<>();
+        result.put("success", true);
+        result.put("shareUrl", shareUrl);
+        result.put("shareId", savedRecord.getId());
+        result.put("title", savedRecord.getShareTitle());
+        result.put("content", savedRecord.getShareContent());
+        result.put("platform", savedRecord.getPlatform());
+
+        return result;
     }
-    
-    // 检查并解锁成就
-    public void checkAndUnlockAchievements(Long userId) {
-        // 获取用户的训练记录
-        List<TrainingRecord> records = trainingRecordRepository.findByUserId(userId);
-        int trainingCount = records.size();
-        
-        // 检查训练次数成就
-        checkTrainingCountAchievements(userId, trainingCount);
-        
-        // 检查连续训练成就
-        checkStreakAchievements(userId, records);
+
+    /**
+     * 分享成就
+     */
+    @Transactional
+    public Map<String, Object> shareAchievement(Long userId, Long achievementId, String platform) {
+        log.info("用户{}分享成就{}到平台{}", userId, achievementId, platform);
+
+        // 检查成就是否存在
+        Optional<UserAchievement> achievementOpt = userAchievementRepository.findById(achievementId);
+        if (achievementOpt.isEmpty()) {
+            log.error("成就{}不存在", achievementId);
+            throw new IllegalArgumentException("成就不存在");
+        }
+
+        UserAchievement achievement = achievementOpt.get();
+
+        // 生成唯一分享URL
+        String shareToken = UUID.randomUUID().toString();
+        String shareUrl = generateShareUrl("achievement", shareToken);
+
+        // 创建分享记录
+        ShareRecord shareRecord = new ShareRecord();
+        shareRecord.setUserId(userId);
+        shareRecord.setShareType("ACHIEVEMENT");
+        shareRecord.setTargetId(achievementId);
+        shareRecord.setShareUrl(shareUrl);
+        shareRecord.setShareTitle(buildAchievementShareTitle(achievement));
+        shareRecord.setShareContent(buildAchievementShareContent(achievement));
+        shareRecord.setPlatform(platform != null ? platform : "OTHER");
+
+        ShareRecord savedRecord = shareRecordRepository.save(shareRecord);
+        log.info("成就分享成功，分享ID: {}", savedRecord.getId());
+
+        // 返回分享信息
+        Map<String, Object> result = new HashMap<>();
+        result.put("success", true);
+        result.put("shareUrl", shareUrl);
+        result.put("shareId", savedRecord.getId());
+        result.put("title", savedRecord.getShareTitle());
+        result.put("content", savedRecord.getShareContent());
+        result.put("platform", savedRecord.getPlatform());
+
+        return result;
     }
-    
-    // 检查训练次数成就
-    private void checkTrainingCountAchievements(Long userId, int trainingCount) {
-        if (trainingCount >= 1) {
-            unlockAchievement(userId, "初出茅庐");
+
+    /**
+     * 获取分享详情（用于分享链接访问）
+     */
+    @Transactional
+    public Map<String, Object> getShareDetail(String shareUrl) {
+        log.info("获取分享详情: {}", shareUrl);
+
+        ShareRecord shareRecord = shareRecordRepository.findByShareUrl(shareUrl);
+        if (shareRecord == null) {
+            log.warn("分享链接不存在: {}", shareUrl);
+            Map<String, Object> result = new HashMap<>();
+            result.put("success", false);
+            result.put("message", "分享链接不存在或已过期");
+            return result;
         }
-        if (trainingCount >= 50) {
-            unlockAchievement(userId, "训练达人");
-        }
-        if (trainingCount >= 100) {
-            unlockAchievement(userId, "健身大师");
-        }
+
+        // 增加浏览次数
+        shareRecordRepository.incrementViewCount(shareUrl);
+
+        // 构建返回结果
+        Map<String, Object> result = new HashMap<>();
+        result.put("success", true);
+        result.put("shareId", shareRecord.getId());
+        result.put("shareType", shareRecord.getShareType());
+        result.put("targetId", shareRecord.getTargetId());
+        result.put("title", shareRecord.getShareTitle());
+        result.put("content", shareRecord.getShareContent());
+        result.put("viewCount", shareRecord.getViewCount() + 1);
+        result.put("likeCount", shareRecord.getLikeCount());
+        result.put("commentCount", shareRecord.getCommentCount());
+        result.put("createdAt", shareRecord.getCreatedAt());
+
+        return result;
     }
-    
-    // 检查连续训练成就
-    private void checkStreakAchievements(Long userId, List<TrainingRecord> records) {
-        if (records.isEmpty()) {
-            return;
+
+    /**
+     * 点赞分享
+     */
+    @Transactional
+    public void likeShare(Long shareId) {
+        log.info("点赞分享: {}", shareId);
+
+        if (!shareRecordRepository.existsById(shareId)) {
+            throw new IllegalArgumentException("分享记录不存在");
         }
-        
-        // 计算连续训练天数
-        int streakDays = calculateStreakDays(records);
-        
-        if (streakDays >= 3) {
-            unlockAchievement(userId, "连续打卡3天");
-        }
-        if (streakDays >= 7) {
-            unlockAchievement(userId, "坚持不懈");
-        }
-        if (streakDays >= 14) {
-            unlockAchievement(userId, "连续打卡14天");
-        }
-        if (streakDays >= 30) {
-            unlockAchievement(userId, "连续打卡30天");
-        }
+
+        shareRecordRepository.incrementLikeCount(shareId);
+        log.info("点赞成功");
     }
-    
-    // 计算连续训练天数
-    private int calculateStreakDays(List<TrainingRecord> records) {
-        if (records.isEmpty()) {
-            return 0;
+
+    /**
+     * 获取用户分享列表
+     */
+    public List<ShareRecord> getUserShares(Long userId) {
+        return shareRecordRepository.findByUserId(userId);
+    }
+
+    /**
+     * 生成分享URL
+     */
+    private String generateShareUrl(String type, String token) {
+        // 使用相对路径，便于部署在不同域名下
+        return "/share/" + type + "/" + token;
+    }
+
+    /**
+     * 构建训练记录分享标题
+     */
+    private String buildRecordShareTitle(TrainingRecord record) {
+        return "完成训练 | " + record.getExerciseName();
+    }
+
+    /**
+     * 构建训练记录分享内容
+     */
+    private String buildRecordShareContent(TrainingRecord record) {
+        StringBuilder content = new StringBuilder();
+        content.append("完成了 ").append(record.getExerciseName()).append(" 训练\n");
+        if (record.getDuration() != null) {
+            content.append("时长: ").append(record.getDuration()).append("分钟\n");
         }
-        
-        // 按训练日期排序
-        records.sort((r1, r2) -> r2.getExerciseDate().compareTo(r1.getExerciseDate()));
-        
-        int streakDays = 1;
-        Date lastDate = records.get(0).getExerciseDate();
-        
-        for (int i = 1; i < records.size(); i++) {
-            Date currentDate = records.get(i).getExerciseDate();
-            long diffInDays = (lastDate.getTime() - currentDate.getTime()) / (1000 * 60 * 60 * 24);
-            
-            if (diffInDays == 1) {
-                streakDays++;
-                lastDate = currentDate;
-            } else if (diffInDays > 1) {
-                break;
+        if (record.getCaloriesBurned() != null) {
+            content.append("消耗: ").append(record.getCaloriesBurned()).append("卡路里\n");
+        }
+        if (record.getWeight() != null) {
+            content.append("重量: ").append(record.getWeight()).append("kg\n");
+        }
+        content.append("快来一起运动吧！");
+        return content.toString();
+    }
+
+    /**
+     * 构建训练计划分享标题
+     */
+    private String buildPlanShareTitle(TrainingPlan plan) {
+        return "训练计划 | " + plan.getPlanName();
+    }
+
+    /**
+     * 构建训练计划分享内容
+     */
+    private String buildPlanShareContent(TrainingPlan plan) {
+        StringBuilder content = new StringBuilder();
+        content.append("分享训练计划: ").append(plan.getPlanName()).append("\n");
+        if (plan.getFrequency() != null) {
+            content.append("训练频率: ").append(plan.getFrequency()).append("\n");
+        }
+        if (plan.getDescription() != null) {
+            String desc = plan.getDescription();
+            // 限制长度
+            if (desc.length() > 100) {
+                desc = desc.substring(0, 100) + "...";
+            }
+            content.append("简介: ").append(desc);
+        }
+        return content.toString();
+    }
+
+    /**
+     * 构建成就分享标题
+     */
+    private String buildAchievementShareTitle(UserAchievement achievement) {
+        return "获得成就 | " + (achievement.getAchievement() != null ? achievement.getAchievement().getAchievementName() : "未知成就");
+    }
+
+    /**
+     * 构建成就分享内容
+     */
+    private String buildAchievementShareContent(UserAchievement achievement) {
+        StringBuilder content = new StringBuilder();
+        content.append("解锁成就: ");
+        if (achievement.getAchievement() != null) {
+            content.append(achievement.getAchievement().getAchievementName()).append("\n");
+            if (achievement.getAchievement().getDescription() != null) {
+                content.append(achievement.getAchievement().getDescription()).append("\n");
             }
         }
-        
-        return streakDays;
-    }
-    
-    // 解锁成就
-    private void unlockAchievement(Long userId, String achievementName) {
-        // 获取成就
-        Achievement achievement = achievementRepository.findByAchievementName(achievementName);
-        if (achievement == null) {
-            return;
-        }
-        
-        // 检查用户是否已解锁该成就
-        UserAchievement userAchievement = userAchievementRepository.findByUserIdAndAchievementId(userId, achievement.getId());
-        if (userAchievement != null) {
-            return;
-        }
-        
-        // 解锁成就
-        userAchievement = new UserAchievement();
-        userAchievement.setUserId(userId);
-        userAchievement.setAchievementId(achievement.getId());
-        userAchievement.setUnlockTime(new Date());
-        userAchievement.setCreateTime(new Date());
-        userAchievement.setUpdateTime(new Date());
-        userAchievementRepository.save(userAchievement);
-    }
-    
-    // 获取用户已解锁的成就
-    public List<UserAchievement> getUserAchievements(Long userId) {
-        return userAchievementRepository.findByUserId(userId);
-    }
-    
-    // 获取所有成就
-    public List<Achievement> getAllAchievements() {
-        return achievementRepository.findAll();
-    }
-    
-    // 获取用户未解锁的成就
-    public List<Achievement> getUnlockedAchievements(Long userId) {
-        List<Achievement> allAchievements = achievementRepository.findAll();
-        List<UserAchievement> userAchievements = userAchievementRepository.findByUserId(userId);
-        
-        // 过滤掉已解锁的成就
-        return allAchievements.stream()
-                .filter(achievement -> {
-                    for (UserAchievement userAchievement : userAchievements) {
-                        if (userAchievement.getAchievementId().equals(achievement.getId())) {
-                            return false;
-                        }
-                    }
-                    return true;
-                })
-                .collect(java.util.stream.Collectors.toList());
-    }
-    
-    // 分享训练记录
-    public String shareTrainingRecord(Long recordId) {
-        // 这里可以实现分享功能，例如生成分享链接或分享内容
-        // 暂时返回一个示例分享链接
-        return "https://gym-app.com/share/record/" + recordId;
-    }
-    
-    // 分享训练计划
-    public String shareTrainingPlan(Long planId) {
-        // 这里可以实现分享功能，例如生成分享链接或分享内容
-        // 暂时返回一个示例分享链接
-        return "https://gym-app.com/share/plan/" + planId;
+        content.append("继续加油，挑战更多成就！");
+        return content.toString();
     }
 }

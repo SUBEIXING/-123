@@ -13,4 +13,6 @@ public interface TrainingPlanMapper extends BaseMapper<TrainingPlan> {
     List<TrainingPlan> searchByUserIdAndKeyword(@Param("userId") Long userId, @Param("keyword") String keyword);
     List<TrainingPlan> findByTrainerId(@Param("trainerId") Long trainerId);
     List<TrainingPlan> searchByTrainerIdAndKeyword(@Param("trainerId") Long trainerId, @Param("keyword") String keyword);
+    List<TrainingPlan> findByUserIds(@Param("userIds") List<Long> userIds);
+    List<TrainingPlan> searchByUserIdsAndKeyword(@Param("userIds") List<Long> userIds, @Param("keyword") String keyword);
 }

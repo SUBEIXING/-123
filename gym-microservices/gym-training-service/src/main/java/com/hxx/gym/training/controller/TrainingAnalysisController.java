@@ -46,4 +46,24 @@ public class TrainingAnalysisController {
         List<TrainingAnalysis> list = analysisService.getAnalysisByDateRange(userId, startDate, endDate);
         return Result.success(list);
     }
+
+    @GetMapping("/suggestions")
+    public Result<TrainingAnalysis> getSuggestions(@RequestParam Long userId) {
+        TrainingAnalysis analysis = analysisService.getLatestAnalysis(userId);
+        return Result.success(analysis);
+    }
+
+    @PostMapping("/generate-suggestions")
+    public Result<TrainingAnalysis> generateSuggestions(@RequestBody java.util.Map<String, Object> request) {
+        Long userId = Long.valueOf(request.get("userId").toString());
+        Date endDate = new Date();
+        Date startDate = new Date(System.currentTimeMillis() - 30L * 24 * 3600 * 1000);
+        TrainingAnalysis analysis = analysisService.analyzeTraining(userId, startDate, endDate);
+        if (analysis == null) {
+            analysis = new TrainingAnalysis();
+            analysis.setUserId(userId);
+            analysis.setSuggestions("暂无足够训练数据生成建议，请先完成一些训练记录。");
+        }
+        return Result.success(analysis);
+    }
 }

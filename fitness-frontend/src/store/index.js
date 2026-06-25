@@ -14,7 +14,8 @@ export const useUserStore = defineStore('user', {
   }),
   
   getters: {
-    isLoggedIn: (state) => !!state.token && !!state.userInfo
+    isLoggedIn: (state) => !!state.token && !!state.userInfo,
+    userId: (state) => state.userInfo?.id || state.userInfo?.userId || localStorage.getItem('userId') || ''
   },
   
   actions: {
@@ -60,7 +61,7 @@ export const useUserStore = defineStore('user', {
     async initUserInfo() {
       if (this.token && !this.userInfo) {
         try {
-          const response = await get('/user/auth/current-user')
+          const response = await get('/api/user/auth/current-user')
           this.setUserInfo(response.data || response)
           this.setRole(response.data?.role || 'USER')
         } catch (error) {

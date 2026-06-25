@@ -94,10 +94,17 @@ public class RedisCacheUtil {
      */
     public <T> T queryWithSafe(String cacheKey, String bloomKey, Class<T> type,
                                 Supplier<T> dbSupplier, long ttlMinutes) {
-        // [1] 布隆过滤器防穿透：一定不存在则直接返回
+        // [1] 布隆过滤器预判：不在则跳过缓存直接查DB，不能硬拦截
         if (!mightExist(bloomKey)) {
-            log.debug("Bloom filter miss: {}", bloomKey);
-            return null;
+            log.debug("Bloom filter miss, fallback to DB: {}", bloomKey);
+            T dbResult = dbSupplier.get();
+            if (dbResult != null) {
+                setWithRandomTTL(cacheKey, dbResult, ttlMinutes);
+                addToBloom(bloomKey);
+            } else {
+                redisTemplate.opsForValue().set(cacheKey, new NullValue(), randomTTL(DEFAULT_NULL_TTL), TimeUnit.SECONDS);
+            }
+            return dbResult;
         }
 
         // [2] 查询Redis缓存

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
 import { ElMessage } from 'element-plus'
+import { Refresh, Trophy, Check, Sunny } from '@element-plus/icons-vue'
 import { get, post } from '../../utils/axios'
 import { useUserStore } from '../../store'
 
@@ -13,7 +14,7 @@ const initLoading = ref(false)
 const loadAchievements = async () => {
   try {
     loading.value = true
-    const userId = userStore.userInfo?.id || userStore.userInfo?.userId || localStorage.getItem('userId') || 1
+    const userId = userStore.userId
     if (!userId) {
       ElMessage.error('请先登录')
       return
@@ -406,7 +407,7 @@ const initAchievements = async () => {
 const checkAchievements = async () => {
   try {
     loading.value = true
-    const userId = userStore.userInfo?.id || userStore.userInfo?.userId || localStorage.getItem('userId') || 1
+    const userId = userStore.userId
     if (!userId) {
       ElMessage.error('请先登录')
       return
@@ -642,7 +643,7 @@ onMounted(async () => {
             </div>
             
             <div v-if="hoveredAchievement === achievement.id && !isUnlocked(achievement.id)" class="unlock-hint">
-              <el-icon><Lightbulb /></el-icon>
+              <el-icon><Sunny /></el-icon>
               <span>完成条件即可解锁</span>
             </div>
           </div>
@@ -655,7 +656,7 @@ onMounted(async () => {
 <style scoped>
 .achievement-container {
   min-height: 100vh;
-  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+  background: linear-gradient(135deg, #FFFFFF 0%, #F8F9FB 50%, #F0EEFF 100%);
   padding: 20px;
 }
 
@@ -669,9 +670,9 @@ onMounted(async () => {
 .page-title {
   font-size: 28px;
   font-weight: 700;
-  color: #ffffff;
+  color: #1A1A2E;
   margin: 0;
-  text-shadow: 0 2px 10px rgba(255, 107, 53, 0.3);
+  text-shadow: 0 2px 10px rgba(124, 111, 247, 0.3);
 }
 
 .header-actions {
@@ -688,24 +689,24 @@ onMounted(async () => {
 }
 
 .init-btn {
-  background: rgba(255, 255, 255, 0.1);
-  color: rgba(255, 255, 255, 0.8);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.06);
+  color: #1A1A2E;
+  border: 1px solid rgba(124, 111, 247, 0.15);
 }
 
 .init-btn:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(124, 111, 247, 0.15);
 }
 
 .check-btn {
-  background: linear-gradient(135deg, #ff6b35 0%, #ff8c42 100%);
+  background: linear-gradient(135deg, #7C6FF7 0%, #9B8FFF 100%);
   color: white;
-  box-shadow: 0 4px 15px rgba(255, 107, 53, 0.3);
+  box-shadow: 0 4px 15px rgba(124, 111, 247, 0.3);
 }
 
 .check-btn:hover {
   transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(255, 107, 53, 0.4);
+  box-shadow: 0 6px 20px rgba(124, 111, 247, 0.4);
 }
 
 /* 骨架屏 */
@@ -756,11 +757,11 @@ onMounted(async () => {
 }
 
 .stat-card {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(124, 111, 247, 0.05);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(0, 0, 0, 0.06);
   padding: 24px;
   text-align: center;
   transition: all 0.3s ease;
@@ -768,7 +769,7 @@ onMounted(async () => {
 
 .stat-card:hover {
   transform: translateY(-4px);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.08);
 }
 
 .unlocked-card {
@@ -784,15 +785,15 @@ onMounted(async () => {
 }
 
 .total-card {
-  border-color: rgba(255, 107, 53, 0.3);
+  border-color: rgba(124, 111, 247, 0.3);
 }
 
 .total-card .stat-icon {
-  color: #ff6b35;
+  color: #7C6FF7;
 }
 
 .total-card .stat-value {
-  color: #ff6b35;
+  color: #7C6FF7;
 }
 
 .locked-card {
@@ -820,13 +821,13 @@ onMounted(async () => {
 
 .stat-label {
   font-size: 14px;
-  color: rgba(255, 255, 255, 0.6);
+  color: #8E8EA0;
   margin-bottom: 16px;
 }
 
 .stat-bar {
   height: 6px;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.06);
   border-radius: 3px;
   overflow: hidden;
 }
@@ -846,15 +847,15 @@ onMounted(async () => {
 
 .tag {
   padding: 4px 12px;
-  background: rgba(255, 107, 53, 0.2);
-  color: #ff6b35;
+  background: rgba(124, 111, 247, 0.2);
+  color: #7C6FF7;
   border-radius: 20px;
   font-size: 12px;
 }
 
 .unlock-tip {
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.5);
+  color: #8E8EA0;
   margin-top: 8px;
 }
 
@@ -867,13 +868,13 @@ onMounted(async () => {
 .empty-icon-wrapper {
   width: 80px;
   height: 80px;
-  background: rgba(255, 107, 53, 0.1);
+  background: rgba(124, 111, 247, 0.1);
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   margin: 0 auto 20px;
-  border: 2px solid rgba(255, 107, 53, 0.3);
+  border: 2px solid rgba(124, 111, 247, 0.3);
 }
 
 .empty-icon {
@@ -881,12 +882,12 @@ onMounted(async () => {
 }
 
 .empty-state p {
-  color: rgba(255, 255, 255, 0.6);
+  color: #8E8EA0;
   margin-bottom: 20px;
 }
 
 .empty-btn {
-  background: linear-gradient(135deg, #ff6b35 0%, #ff8c42 100%);
+  background: linear-gradient(135deg, #7C6FF7 0%, #9B8FFF 100%);
   border: none;
   color: white;
   padding: 12px 32px;
@@ -909,7 +910,7 @@ onMounted(async () => {
 .section-header h3 {
   font-size: 20px;
   font-weight: 600;
-  color: #ffffff;
+  color: #1A1A2E;
   margin: 0;
 }
 
@@ -920,10 +921,10 @@ onMounted(async () => {
 
 .filter-tab {
   padding: 8px 20px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(124, 111, 247, 0.05);
+  border: 1px solid rgba(0, 0, 0, 0.06);
   border-radius: 20px;
-  color: rgba(255, 255, 255, 0.7);
+  color: #5A6070;
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
@@ -931,11 +932,11 @@ onMounted(async () => {
 }
 
 .filter-tab:hover {
-  background: rgba(255, 255, 255, 0.15);
+  background: rgba(124, 111, 247, 0.08);
 }
 
 .filter-tab.active {
-  background: linear-gradient(135deg, #ff6b35 0%, #ff8c42 100%);
+  background: linear-gradient(135deg, #7C6FF7 0%, #9B8FFF 100%);
   border-color: transparent;
   color: white;
 }
@@ -949,11 +950,11 @@ onMounted(async () => {
 
 .achievement-card {
   position: relative;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(124, 111, 247, 0.05);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(0, 0, 0, 0.06);
   padding: 20px;
   transition: all 0.3s ease;
   overflow: hidden;
@@ -961,7 +962,7 @@ onMounted(async () => {
 
 .achievement-card:hover {
   transform: translateY(-4px);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.08);
 }
 
 .achievement-card.unlocked {
@@ -1015,13 +1016,13 @@ onMounted(async () => {
 .achievement-name {
   font-size: 18px;
   font-weight: 600;
-  color: #ffffff;
+  color: #1A1A2E;
   margin: 0 0 8px 0;
 }
 
 .achievement-description {
   font-size: 14px;
-  color: rgba(255, 255, 255, 0.7);
+  color: #5A6070;
   margin: 0 0 12px 0;
   line-height: 1.5;
 }
@@ -1034,8 +1035,8 @@ onMounted(async () => {
 
 .type-tag {
   padding: 4px 10px;
-  background: rgba(255, 107, 53, 0.2);
-  color: #ff6b35;
+  background: rgba(124, 111, 247, 0.2);
+  color: #7C6FF7;
   border-radius: 12px;
   font-size: 12px;
 }

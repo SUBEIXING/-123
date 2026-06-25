@@ -1,5 +1,6 @@
 package com.hxx.gym.training.service.impl;
 
+import com.hxx.gym.common.cache.RedisCacheUtil;
 import com.hxx.gym.training.entity.TrainingPlan;
 import com.hxx.gym.training.entity.TrainingRecord;
 import com.hxx.gym.training.service.TrainingPlanService;
@@ -10,6 +11,7 @@ import org.springframework.stereotype.Service;
 
 import java.text.SimpleDateFormat;
 import java.util.*;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 @Service
@@ -20,6 +22,11 @@ public class TrainingProgressServiceImpl implements TrainingProgressService {
 
     @Autowired
     private TrainingRecordService trainingRecordService;
+
+    @Autowired(required = false)
+    private RedisCacheUtil cacheUtil;
+
+    private static final String CACHE_PROGRESS = "training_progress:";
 
     @Override
     public Object calculateProgress(Long userId) {
@@ -55,7 +62,8 @@ public class TrainingProgressServiceImpl implements TrainingProgressService {
         // 获取最近训练日期
         String lastTrainingDate = null;
         if (!records.isEmpty()) {
-            records.sort(Comparator.comparing(TrainingRecord::getExerciseDate).reversed());
+            records.sort(Comparator.comparing(TrainingRecord::getExerciseDate,
+                    Comparator.nullsLast(Comparator.naturalOrder())).reversed());
             TrainingRecord lastRecord = records.get(0);
             if (lastRecord.getExerciseDate() != null) {
                 lastTrainingDate = new SimpleDateFormat("yyyy-MM-dd").format(lastRecord.getExerciseDate());
@@ -80,7 +88,19 @@ public class TrainingProgressServiceImpl implements TrainingProgressService {
         result.put("lastTrainingDate", lastTrainingDate);
         result.put("completionRate", completionRate);
         
+        // 缓存训练进度（7天过期）
+        cacheProgress(userId, progress);
+        
         return result;
+    }
+
+    /**
+     * 缓存训练进度
+     */
+    private void cacheProgress(Long userId, Integer progress) {
+        if (cacheUtil != null) {
+            cacheUtil.set(CACHE_PROGRESS + userId, progress, 7, TimeUnit.DAYS);
+        }
     }
     
     // 计算连续训练天数

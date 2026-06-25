@@ -1,183 +1,166 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted, nextTick, computed } from 'vue'
 import { ElMessage } from 'element-plus'
-import SockJS from 'sockjs-client'
-import Stomp from 'stompjs'
+import { useUserStore } from '../../store'
+import { get } from '../../utils/axios'
+import { chatState, getStomp } from '../../store/chat'
 
-// 消息列表
-const messageList = ref([
-  {
-    id: 1,
-    senderId: 1001,
-    senderName: '教练',
-    content: '您好！有什么可以帮助您的吗？',
-    timestamp: new Date().toLocaleTimeString(),
-    isMine: false
-  }
-])
+const userStore = useUserStore()
 
-// 输入消息
+const messageList = ref<any[]>([])
 const inputMessage = ref('')
+const connected = ref(false)
+const trainerInfo = ref({ id: 0, username: '', })
+const showEmoji = ref(false)
 
-// STOMP客户端
-let stompClient: Stomp.Client | null = null
+const msgContainer = ref<HTMLElement | null>(null)
 
-// 连接WebSocket
-const connectWebSocket = () => {
-  try {
-    // 创建SockJS连接
-    const socket = new SockJS('http://localhost:8301/ws')
-    
-    // 创建STOMP客户端
-    stompClient = Stomp.over(socket)
-    
-    // 连接到STOMP服务器
-    stompClient.connect({}, () => {
-      console.log('STOMP连接已打开')
-      ElMessage.success('已连接到教练')
-      
-      // 订阅个人消息队列
-      const userId = localStorage.getItem('userId') || '1' // 从localStorage获取用户ID
-      console.log('订阅消息，用户ID:', userId)
-      stompClient?.subscribe('/user/queue/messages', (message) => {
-        try {
-          console.log('收到消息:', message.body)
-          const receivedMessage = JSON.parse(message.body)
-          messageList.value.push({
-            id: Date.now(),
-            senderId: receivedMessage.senderId,
-            senderName: receivedMessage.senderId == userId ? '我' : '教练',
-            content: receivedMessage.content,
-            timestamp: new Date().toLocaleString('zh-CN'),
-            isMine: receivedMessage.senderId == userId
-          })
-        } catch (error) {
-          console.error('解析WebSocket消息失败:', error)
-        }
-      })
-    }, (error) => {
-      console.error('STOMP连接错误:', error)
-      ElMessage.error('与教练的连接出现错误')
-    })
-    
-  } catch (error) {
-    console.error('WebSocket连接失败:', error)
-    ElMessage.error('连接教练失败')
-  }
-}
-
-// 发送消息
-const sendMessage = () => {
-  if (!inputMessage.value.trim() || !stompClient?.connected) {
-    return
-  }
-  
-  const userId = localStorage.getItem('userId') || '1' // 从localStorage获取用户ID
-  
-  // 构造消息对象
-  const message = {
-    senderId: parseInt(userId), // 从localStorage获取用户ID
-    receiverId: 20, // 教练ID，实际项目中应该从后端获取
-    content: inputMessage.value,
-    type: 'TEXT',
-    timestamp: new Date().toISOString()
-  }
-  
-  // 添加到消息列表
-  messageList.value.push({
-    id: Date.now(),
-    senderId: message.senderId,
-    senderName: '我',
-    content: message.content,
-    timestamp: new Date().toLocaleString('zh-CN'),
-    isMine: true
-  })
-  
-  // 通过STOMP发送消息
-  stompClient.send('/app/sendPrivateMessage', {}, JSON.stringify(message))
-  
-  // 清空输入框
-  inputMessage.value = ''
-}
-
-// 页面加载时连接WebSocket
-onMounted(() => {
-  connectWebSocket()
+const userId = computed(() => {
+  return parseInt(userStore.userId || localStorage.getItem('userId') || '0')
 })
 
-// 页面卸载时关闭WebSocket连接
-onUnmounted(() => {
-  if (stompClient) {
-    stompClient.disconnect()
-    console.log('STOMP连接已关闭')
+const emojis = ['😀','😂','🤣','😊','😍','🤩','😎','🥳','😢','😡','👍','👎','💪','🙏','👏','🔥','❤️','💯','✨','🎉','🏋️','🤸','⏰','📝','💡','🏆','🥇','🍎','💊','⚡']
+
+function scrollToBottom() {
+  nextTick(() => {
+    if (msgContainer.value) msgContainer.value.scrollTop = msgContainer.value.scrollHeight
+  })
+}
+
+async function loadTrainerInfo() {
+  try {
+    const uid = userStore.userId || localStorage.getItem('userId')
+    const res = await get(`/api/user/auth/current-user`)
+    if (res?.data?.trainerId && res.data.trainerId > 0) {
+      trainerInfo.value = { id: res.data.trainerId, username: '我的教练' }
+    }
+    const tr = await get('/api/user/auth/trainers')
+    const list = Array.isArray(tr?.data) ? tr.data : []
+    if (list.length > 0 && trainerInfo.value.id === 0) {
+      trainerInfo.value = { id: list[0].id, username: list[0].username || '教练' }
+    }
+  } catch (e) { console.error('加载教练信息失败:', e) }
+}
+
+async function loadHistory() {
+  const uid = userId.value
+  const tid = trainerInfo.value.id
+  if (!uid || !tid) return
+  try {
+    const res = await get(`/chat/history`, { trainerId: tid, studentId: uid, page: 1, size: 50 })
+    const list = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : [])
+    messageList.value = list.map((m: any) => ({
+      id: m.id || Date.now(),
+      senderId: m.senderId,
+      senderName: m.senderId == uid ? '我' : '教练',
+      content: m.content || m.message || '',
+      timestamp: m.timestamp || m.sendTime || '',
+      isMine: m.senderId == uid,
+      status: m.status || 'SENT',
+    }))
+    scrollToBottom()
+  } catch (e) { console.error('加载历史消息失败:', e) }
+}
+
+function connectWebSocket() {
+  // 使用全局 Layout 的 WebSocket 连接（已在 Layout 中建立）
+  connected.value = chatState.wsConnected
+  // 注册消息处理器
+  const uid = userId.value
+  ;(window as any).__globalChatHandler = (m: any) => {
+    if (m.senderId == uid) return
+    messageList.value.push({
+      id: Date.now(), senderId: m.senderId,
+      senderName: trainerInfo.value.username || '教练',
+      content: m.content, timestamp: m.timestamp || new Date().toLocaleString('zh-CN'),
+      isMine: false, status: 'READ',
+    })
+    window.dispatchEvent(new CustomEvent('new-message'))
+    scrollToBottom()
   }
+}
+
+function sendMessage() {
+  if (!inputMessage.value.trim()) return
+  const sc = getStomp()
+  if (!sc?.connected) {
+    ElMessage.warning('连接未建立，请刷新页面')
+    return
+  }
+  const uid = userId.value
+  const tid = trainerInfo.value.id
+  if (!tid) { ElMessage.warning('未找到教练'); return }
+
+  const msg = { senderId: uid, receiverId: tid, content: inputMessage.value, type: 'TEXT', timestamp: new Date().toISOString() }
+  messageList.value.push({ id: Date.now(), senderId: uid, senderName: '我', content: msg.content, timestamp: new Date().toLocaleString('zh-CN'), isMine: true, status: 'SENT' })
+  sc.send('/app/sendPrivateMessage', {}, JSON.stringify(msg))
+  inputMessage.value = ''
+  scrollToBottom()
+}
+
+function insertEmoji(emoji: string) {
+  inputMessage.value += emoji
+  showEmoji.value = false
+}
+
+onMounted(async () => {
+  await loadTrainerInfo()
+  await loadHistory()
+  connectWebSocket()
+  scrollToBottom()
+})
+
+onUnmounted(() => {
+  (window as any).__globalChatHandler = null
 })
 </script>
 
 <template>
-  <div class="consult-container">
-    <!-- 页面头部 -->
-    <div class="page-header">
-      <h2 class="page-title">教练咨询</h2>
-      <div class="connection-status">
-        <span class="status-dot connected"></span>
-        <span>在线</span>
-      </div>
-    </div>
-    
+  <div class="consult-page">
     <!-- 聊天卡片 -->
     <div class="chat-card">
-      <!-- 教练信息 -->
-      <div class="chat-header">
+      <!-- 顶栏 -->
+      <div class="chat-top">
         <div class="trainer-info">
-          <div class="trainer-avatar">
-            <el-icon class="avatar-icon">👨‍🏫</el-icon>
+          <div class="trainer-avatar">{{ (trainerInfo.username || '教')[0] }}</div>
+          <div class="trainer-text">
+            <strong>{{ trainerInfo.username || '教练' }}</strong>
+            <span><span class="dot" :class="{ on: connected }"></span>{{ connected ? '在线' : '连接中...' }}</span>
           </div>
-          <div class="trainer-details">
-            <h3>私人教练</h3>
-            <p>在线指导 · 专业认证</p>
-          </div>
-        </div>
-        <div class="chat-actions">
-          <el-button class="action-btn" icon="el-icon-phone">
-          </el-button>
-          <el-button class="action-btn" icon="el-icon-video-camera">
-          </el-button>
         </div>
       </div>
-      
-      <!-- 消息列表 -->
-      <div class="message-list" ref="messageContainer">
-        <div 
-          v-for="message in messageList" 
-          :key="message.id" 
-          class="message-item"
-          :class="{ 'mine': message.isMine }"
-        >
-          <div class="message-avatar">
-            <el-icon>{{ message.isMine ? '👤' : '👨‍🏫' }}</el-icon>
-          </div>
-          <div class="message-content">
-            <div class="message-bubble">
-              <div class="message-text">{{ message.content }}</div>
-              <div class="message-time">{{ message.timestamp }}</div>
+
+      <!-- 消息区 -->
+      <div class="msg-list" ref="msgContainer">
+        <div v-if="messageList.length === 0" class="msg-empty">
+          <svg viewBox="0 0 60 60" fill="none"><circle cx="30" cy="30" r="24" stroke="#DDD6FE" stroke-width="2"/><path d="M20 25h20M20 32h14M20 39h8" stroke="#C7D2FE" stroke-width="2" stroke-linecap="round"/></svg>
+          <p>开始和教练对话吧</p>
+        </div>
+        <div v-for="msg in messageList" :key="msg.id" class="msg-row" :class="{ mine: msg.isMine }">
+          <div class="msg-bubble" :class="{ mine: msg.isMine }">
+            <div class="msg-text">{{ msg.content }}</div>
+            <div class="msg-foot">
+              <span class="msg-time">{{ msg.timestamp }}</span>
+              <span v-if="msg.isMine" class="msg-status">
+                <template v-if="msg.status === 'READ'">✓✓</template>
+                <template v-else>✓</template>
+              </span>
             </div>
           </div>
         </div>
       </div>
-      
-      <!-- 消息输入区域 -->
-      <div class="message-input-area">
-        <div class="input-wrapper">
-          <el-input 
-            v-model="inputMessage" 
-            placeholder="输入消息..." 
-            @keyup.enter="sendMessage"
-            class="message-input"
-          ></el-input>
-          <el-button class="send-btn" @click="sendMessage">
-            <el-icon class="send-icon">➤</el-icon>
-          </el-button>
+
+      <!-- 输入区 -->
+      <div class="chat-input-area">
+        <div class="emoji-panel" v-if="showEmoji">
+          <span v-for="e in emojis" :key="e" class="emoji-item" @click="insertEmoji(e)">{{ e }}</span>
+        </div>
+        <div class="input-row">
+          <button class="emoji-btn" @click="showEmoji = !showEmoji" title="表情">😊</button>
+          <input v-model="inputMessage" type="text" placeholder="输入消息..." @keyup.enter="sendMessage" class="msg-input" />
+          <button class="send-btn" @click="sendMessage" :disabled="!inputMessage.trim()">
+            <svg viewBox="0 0 20 20" fill="none"><path d="M3 10h14M13 6l4 4-4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
         </div>
       </div>
     </div>
@@ -185,303 +168,77 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.consult-container {
-  min-height: 100vh;
-  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
-  padding: 20px;
-}
-
-.page-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 20px;
-}
-
-.page-title {
-  font-size: 28px;
-  font-weight: 700;
-  color: #ffffff;
-  margin: 0;
-  text-shadow: 0 2px 10px rgba(255, 107, 53, 0.3);
-}
-
-.connection-status {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: rgba(103, 194, 58, 0.15);
-  padding: 8px 16px;
-  border-radius: 20px;
-  border: 1px solid rgba(103, 194, 58, 0.3);
-}
-
-.status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #67c23a;
-}
-
-.connection-status span:last-child {
-  color: #67c23a;
-  font-size: 14px;
-  font-weight: 500;
-}
+.consult-page { display: flex; flex-direction: column; height: calc(100vh - 160px); }
 
 .chat-card {
-  background: rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
-  height: calc(100vh - 140px);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
+  flex: 1; display: flex; flex-direction: column;
+  background: #fff; border: 1px solid #EEECF4; border-radius: 20px; overflow: hidden;
 }
 
-.chat-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 20px 24px;
-  background: rgba(255, 255, 255, 0.05);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+.chat-top {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 16px 24px; border-bottom: 1px solid #F0EEF4;
 }
-
-.trainer-info {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
+.trainer-info { display: flex; align-items: center; gap: 12px; }
 .trainer-avatar {
-  width: 56px;
-  height: 56px;
-  background: linear-gradient(135deg, rgba(255, 107, 53, 0.3) 0%, rgba(255, 210, 63, 0.3) 100%);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 2px solid rgba(255, 107, 53, 0.5);
+  width: 42px; height: 42px; border-radius: 50%;
+  background: linear-gradient(135deg, #6366F1, #8B5CF6);
+  color: #fff; display: flex; align-items: center; justify-content: center;
+  font-weight: 700; font-size: 16px;
 }
+.trainer-text { display: flex; flex-direction: column; }
+.trainer-text strong { font-size: 15px; color: #1E1B4B; }
+.trainer-text span { font-size: 12px; color: #8E8EA0; display: flex; align-items: center; gap: 6px; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: #D4D4D8; }
+.dot.on { background: #22C55E; }
 
-.avatar-icon {
-  font-size: 28px;
+.msg-list { flex: 1; overflow-y: auto; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; }
+.msg-empty { text-align: center; padding: 60px 0; color: #9CA3AF; }
+.msg-empty svg { width: 60px; height: 60px; margin-bottom: 12px; }
+.msg-empty p { font-size: 14px; margin: 0; }
+
+.msg-row { display: flex; }
+.msg-row.mine { justify-content: flex-end; }
+.msg-bubble {
+  max-width: 75%; padding: 12px 16px; border-radius: 18px; position: relative;
 }
+.msg-bubble:not(.mine) { background: #F5F3FF; border-bottom-left-radius: 6px; }
+.msg-bubble.mine { background: linear-gradient(135deg, #6366F1, #8B5CF6); border-bottom-right-radius: 6px; }
+.msg-text { font-size: 14px; line-height: 1.55; word-break: break-word; }
+.msg-bubble:not(.mine) .msg-text { color: #1E1B4B; }
+.msg-bubble.mine .msg-text { color: #fff; }
+.msg-foot { display: flex; align-items: center; gap: 4px; margin-top: 6px; justify-content: flex-end; }
+.msg-time { font-size: 11px; opacity: 0.65; }
+.msg-bubble:not(.mine) .msg-time { color: #8E8EA0; }
+.msg-bubble.mine .msg-time { color: rgba(255,255,255,0.75); }
+.msg-status { font-size: 11px; color: rgba(255,255,255,0.7); letter-spacing: -1px; }
 
-.trainer-details h3 {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 600;
-  color: #ffffff;
+.chat-input-area { border-top: 1px solid #F0EEF4; position: relative; }
+.emoji-panel {
+  display: flex; flex-wrap: wrap; gap: 4px; padding: 10px 16px;
+  background: #F8F7FC; border-bottom: 1px solid #F0EEF4; max-height: 140px; overflow-y: auto;
 }
-
-.trainer-details p {
-  margin: 4px 0 0;
-  font-size: 14px;
-  color: rgba(255, 255, 255, 0.6);
+.emoji-item { font-size: 22px; cursor: pointer; padding: 4px; border-radius: 6px; transition: background 0.15s; }
+.emoji-item:hover { background: #EEF2FF; }
+.input-row { display: flex; align-items: center; gap: 10px; padding: 14px 20px; }
+.emoji-btn {
+  width: 36px; height: 36px; border: none; background: #F5F3FF;
+  border-radius: 50%; cursor: pointer; font-size: 18px; display: flex;
+  align-items: center; justify-content: center; transition: background 0.2s;
 }
-
-.chat-actions {
-  display: flex;
-  gap: 12px;
+.emoji-btn:hover { background: #EEF2FF; }
+.msg-input {
+  flex: 1; border: none; outline: none; background: #F8F7FC;
+  border-radius: 20px; padding: 10px 18px; font-size: 14px; color: #1E1B4B;
 }
-
-.action-btn {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: rgba(255, 255, 255, 0.8);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.3s ease;
-}
-
-.action-btn:hover {
-  background: rgba(255, 107, 53, 0.2);
-  border-color: rgba(255, 107, 53, 0.4);
-  color: #ff6b35;
-}
-
-.message-list {
-  flex: 1;
-  overflow-y: auto;
-  padding: 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.message-item {
-  display: flex;
-  gap: 12px;
-}
-
-.message-item.mine {
-  flex-direction: row-reverse;
-}
-
-.message-avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  font-size: 20px;
-}
-
-.message-item:not(.mine) .message-avatar {
-  background: rgba(255, 107, 53, 0.2);
-  border: 1px solid rgba(255, 107, 53, 0.3);
-}
-
-.message-item.mine .message-avatar {
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-}
-
-.message-content {
-  max-width: 70%;
-}
-
-.message-bubble {
-  padding: 14px 18px;
-  border-radius: 20px;
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
-}
-
-.message-item:not(.mine) .message-bubble {
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-bottom-left-radius: 6px;
-}
-
-.message-item.mine .message-bubble {
-  background: linear-gradient(135deg, #ff6b35 0%, #ff8c42 100%);
-  border-bottom-right-radius: 6px;
-}
-
-.message-text {
-  font-size: 15px;
-  line-height: 1.5;
-  margin-bottom: 8px;
-}
-
-.message-item:not(.mine) .message-text {
-  color: #ffffff;
-}
-
-.message-item.mine .message-text {
-  color: #ffffff;
-}
-
-.message-time {
-  font-size: 12px;
-  text-align: right;
-  opacity: 0.6;
-}
-
-.message-item:not(.mine) .message-time {
-  color: rgba(255, 255, 255, 0.6);
-}
-
-.message-item.mine .message-time {
-  color: rgba(255, 255, 255, 0.7);
-}
-
-.message-input-area {
-  padding: 20px 24px;
-  background: rgba(255, 255, 255, 0.05);
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.input-wrapper {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-}
-
-.message-input {
-  flex: 1;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 30px;
-  padding: 14px 20px;
-  color: #ffffff;
-  font-size: 15px;
-}
-
-.message-input::placeholder {
-  color: rgba(255, 255, 255, 0.5);
-}
-
+.msg-input::placeholder { color: #B0B8C8; }
 .send-btn {
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #ff6b35 0%, #ff8c42 100%);
-  border: none;
-  color: white;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.3s ease;
-  box-shadow: 0 4px 15px rgba(255, 107, 53, 0.4);
+  width: 40px; height: 40px; border: none; border-radius: 50%;
+  background: linear-gradient(135deg, #6366F1, #8B5CF6); color: #fff;
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+  transition: all 0.2s; flex-shrink: 0;
 }
-
-.send-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(255, 107, 53, 0.5);
-}
-
-.send-icon {
-  font-size: 20px;
-}
-
-/* 滚动条样式 */
-.message-list::-webkit-scrollbar {
-  width: 6px;
-}
-
-.message-list::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.05);
-  border-radius: 3px;
-}
-
-.message-list::-webkit-scrollbar-thumb {
-  background: rgba(255, 107, 53, 0.3);
-  border-radius: 3px;
-}
-
-.message-list::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 107, 53, 0.5);
-}
-
-/* 响应式设计 */
-@media (max-width: 768px) {
-  .chat-card {
-    height: calc(100vh - 120px);
-  }
-  
-  .message-content {
-    max-width: 85%;
-  }
-  
-  .chat-header {
-    padding: 16px 20px;
-  }
-  
-  .trainer-avatar {
-    width: 48px;
-    height: 48px;
-  }
-}
+.send-btn:hover:not(:disabled) { transform: scale(1.05); box-shadow: 0 4px 16px rgba(99,102,241,0.35); }
+.send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.send-btn svg { width: 18px; height: 18px; }
 </style>

@@ -1,43 +1,103 @@
 package com.hxx.gym.service;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 
+@Slf4j
 @Service
 public class MailService {
-    
+
     @Autowired
     private JavaMailSender mailSender;
-    
-    // 发送简单邮件
-    public void sendSimpleEmail(String to, String subject, String text) {
-        SimpleMailMessage message = new SimpleMailMessage();
-        message.setTo(to);
-        message.setSubject(subject);
-        message.setText(text);
-        message.setFrom("noreply@fitness.com");
-        mailSender.send(message);
+
+    @Value("${spring.mail.username:noreply@fitness.com}")
+    private String fromEmail;
+
+    @Value("${spring.mail.host:}")
+    private String mailHost;
+
+    public void sendTrainingReminder(String toEmail, String subject, String message) {
+        log.info("准备发送训练提醒邮件至: {}", toEmail);
+        
+        // 检查邮件配置
+        if (!isMailConfigured()) {
+            log.warn("邮件服务未配置，跳过发送");
+            return;
+        }
+
+        try {
+            SimpleMailMessage mail = new SimpleMailMessage();
+            mail.setFrom(fromEmail);
+            mail.setTo(toEmail);
+            mail.setSubject(subject);
+            mail.setText(message);
+            
+            mailSender.send(mail);
+            log.info("训练提醒邮件发送成功: {}", toEmail);
+        } catch (Exception e) {
+            log.error("发送训练提醒邮件失败: {}", e.getMessage(), e);
+        }
+    }
+
+    public void sendGoalAchievementNotification(String toEmail, String subject, String message) {
+        log.info("准备发送目标达成通知邮件至: {}", toEmail);
+        
+        // 检查邮件配置
+        if (!isMailConfigured()) {
+            log.warn("邮件服务未配置，跳过发送");
+            return;
+        }
+
+        try {
+            SimpleMailMessage mail = new SimpleMailMessage();
+            mail.setFrom(fromEmail);
+            mail.setTo(toEmail);
+            mail.setSubject(subject);
+            mail.setText(message);
+            
+            mailSender.send(mail);
+            log.info("目标达成通知邮件发送成功: {}", toEmail);
+        } catch (Exception e) {
+            log.error("发送目标达成通知邮件失败: {}", e.getMessage(), e);
+        }
+    }
+
+    public void sendEmail(String toEmail, String subject, String message) {
+        log.info("准备发送邮件至: {}, 主题: {}", toEmail, subject);
+        
+        // 检查邮件配置
+        if (!isMailConfigured()) {
+            log.warn("邮件服务未配置，跳过发送");
+            return;
+        }
+
+        try {
+            SimpleMailMessage mail = new SimpleMailMessage();
+            mail.setFrom(fromEmail);
+            mail.setTo(toEmail);
+            mail.setSubject(subject);
+            mail.setText(message);
+            
+            mailSender.send(mail);
+            log.info("邮件发送成功: {}", toEmail);
+        } catch (Exception e) {
+            log.error("发送邮件失败: {}", e.getMessage(), e);
+        }
     }
     
-    // 发送训练提醒邮件
-    public void sendTrainingReminder(String to, String username, String trainingPlanName) {
-        String subject = "训练提醒 - 个性化健身计划";  
-        String text = "亲爱的 " + username + ":\n\n" +
-                "您的训练计划 \"" + trainingPlanName + "\" 即将开始，记得按时完成训练哦！\n\n" +
-                "祝您训练愉快！\n" +
-                "健身系统团队";
-        sendSimpleEmail(to, subject, text);
-    }
-    
-    // 发送目标达成通知
-    public void sendGoalAchievementNotification(String to, String username, String goalType) {
-        String subject = "目标达成 - 恭喜您！";  
-        String text = "亲爱的 " + username + ":\n\n" +
-                "恭喜您达成了 " + goalType + " 目标！\n\n" +
-                "您的努力和坚持得到了回报，继续保持！\n\n" +
-                "健身系统团队";
-        sendSimpleEmail(to, subject, text);
+    /**
+     * 检查邮件服务是否已配置
+     */
+    public boolean isMailConfigured() {
+        // 检查邮件主机是否配置（排除示例值）
+        if (mailHost == null || mailHost.isEmpty() || mailHost.equals("smtp.example.com")) {
+            log.debug("邮件服务未配置: mailHost={}", mailHost);
+            return false;
+        }
+        return true;
     }
 }

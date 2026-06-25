@@ -17,6 +17,7 @@ spring:
     nacos:
       discovery:
         server-addr: localhost:8848
+        ip: 127.0.0.1
       config:
         server-addr: localhost:8848
         file-extension: yaml
@@ -52,8 +53,8 @@ mybatis-plus:
     map-underscore-to-camel-case: true
 
 jwt:
-  secret: mySecretKey123456789012345678901234567890
-  expiration: 86400000
+  secret: ${JWT_SECRET:mySecretKey123456789012345678901234567890}
+  expiration: ${JWT_EXPIRATION:86400000}
 
 scheduling:
   user:

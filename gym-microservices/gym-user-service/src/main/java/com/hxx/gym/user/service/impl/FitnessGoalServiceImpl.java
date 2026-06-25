@@ -36,6 +36,8 @@ public class FitnessGoalServiceImpl implements FitnessGoalService {
         fitnessGoalMapper.insert(fitnessGoal);
         evictCache(CACHE_LATEST + fitnessGoal.getUserId());
         evictCache(CACHE_LIST + fitnessGoal.getUserId());
+        addBloom(CACHE_LATEST + fitnessGoal.getUserId());
+        addBloom(CACHE_LIST + fitnessGoal.getUserId());
         sendMq(() -> mqProducer.sendFitnessGoalUpdatedMessage(fitnessGoal.getUserId()));
         return fitnessGoal;
     }
@@ -67,6 +69,8 @@ public class FitnessGoalServiceImpl implements FitnessGoalService {
         fitnessGoalMapper.updateById(fitnessGoal);
         evictCache(CACHE_LATEST + fitnessGoal.getUserId());
         evictCache(CACHE_LIST + fitnessGoal.getUserId());
+        addBloom(CACHE_LATEST + fitnessGoal.getUserId());
+        addBloom(CACHE_LIST + fitnessGoal.getUserId());
         sendMq(() -> mqProducer.sendFitnessGoalUpdatedMessage(fitnessGoal.getUserId()));
     }
 
@@ -82,5 +86,6 @@ public class FitnessGoalServiceImpl implements FitnessGoalService {
     }
 
     private void evictCache(String key) { if (cacheUtil != null) cacheUtil.evictCache(key); }
+    private void addBloom(String key) { if (cacheUtil != null) cacheUtil.addToBloom(key); }
     private void sendMq(Runnable task) { if (mqProducer != null) { try { task.run(); } catch (Exception e) {} } }
 }

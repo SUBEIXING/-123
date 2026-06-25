@@ -21,13 +21,13 @@ const form = ref({
 const loadFeedbackList = async () => {
   try {
     loading.value = true
-    const userId = userStore.userInfo?.id || userStore.userInfo?.userId || localStorage.getItem('userId') || 1
+    const userId = userStore.userId
     if (!userId) {
       ElMessage.error('请先登录')
       return
     }
     
-    const response = await get(`http://localhost:8301/feedback/user/${userId}`)
+    const response = await get(`/api/training/feedback/user/${userId}`)
     feedbackList.value = response.data || response || []
   } catch (error: any) {
     console.error('获取反馈列表失败:', error)
@@ -38,10 +38,10 @@ const loadFeedbackList = async () => {
 
 const loadTrainingPlans = async () => {
   try {
-    const userId = userStore.userInfo?.id || userStore.userInfo?.userId || localStorage.getItem('userId') || 1
+    const userId = userStore.userId
     if (!userId) return
     
-    const response = await get(`http://localhost:8301/plan/user/${userId}`)
+    const response = await get(`/api/training/plan/user/${userId}`)
     trainingPlans.value = response.data || response || []
   } catch (error: any) {
     console.error('获取训练计划失败:', error)
@@ -56,7 +56,7 @@ const submitFeedback = async () => {
   
   try {
     loading.value = true
-    const userId = userStore.userInfo?.id || userStore.userInfo?.userId || localStorage.getItem('userId') || 1
+    const userId = userStore.userId
     if (!userId) {
       ElMessage.error('请先登录')
       return
@@ -71,7 +71,7 @@ const submitFeedback = async () => {
       suggestions: form.value.suggestions
     }
     
-    await post('http://localhost:8301/feedback', feedbackData)
+    await post('/api/training/feedback', feedbackData)
     ElMessage.success('反馈提交成功')
     dialogVisible.value = false
     await loadFeedbackList()

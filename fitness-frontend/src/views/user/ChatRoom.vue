@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue'
 import axios from '../../utils/axios'
 import { ElMessage } from 'element-plus'
+import { Plus } from '@element-plus/icons-vue'
 
 const chatRooms = ref([])
 const loading = ref(false)
@@ -173,7 +174,7 @@ onMounted(() => {
 <style scoped>
 .chat-room-container {
   min-height: 100vh;
-  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+  background: linear-gradient(135deg, #FFFFFF 0%, #F8F9FB 50%, #F0EEFF 100%);
   padding: 20px;
 }
 
@@ -187,25 +188,25 @@ onMounted(() => {
 .page-title {
   font-size: 28px;
   font-weight: 700;
-  color: #ffffff;
+  color: #1A1A2E;
   margin: 0;
-  text-shadow: 0 2px 10px rgba(255, 107, 53, 0.3);
+  text-shadow: 0 2px 10px rgba(124, 111, 247, 0.3);
 }
 
 .create-btn {
-  background: linear-gradient(135deg, #ff6b35 0%, #ff8c42 100%);
+  background: linear-gradient(135deg, #7C6FF7 0%, #9B8FFF 100%);
   border: none;
   color: white;
   padding: 12px 24px;
   border-radius: 10px;
   font-weight: 600;
-  box-shadow: 0 4px 15px rgba(255, 107, 53, 0.3);
+  box-shadow: 0 4px 15px rgba(124, 111, 247, 0.3);
   transition: all 0.3s ease;
 }
 
 .create-btn:hover {
   transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(255, 107, 53, 0.4);
+  box-shadow: 0 6px 20px rgba(124, 111, 247, 0.4);
 }
 
 .error-alert {
@@ -228,7 +229,7 @@ onMounted(() => {
   margin-left: auto;
   background: none;
   border: none;
-  color: rgba(255, 255, 255, 0.6);
+  color: #8E8EA0;
   cursor: pointer;
   font-size: 16px;
 }
@@ -239,7 +240,7 @@ onMounted(() => {
 }
 
 .skeleton-card {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(124, 111, 247, 0.05);
   border-radius: 16px;
   padding: 24px;
 }
@@ -282,13 +283,13 @@ onMounted(() => {
 .empty-icon-wrapper {
   width: 80px;
   height: 80px;
-  background: rgba(255, 107, 53, 0.1);
+  background: rgba(124, 111, 247, 0.1);
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   margin: 0 auto 20px;
-  border: 2px solid rgba(255, 107, 53, 0.3);
+  border: 2px solid rgba(124, 111, 247, 0.3);
 }
 
 .empty-icon {
@@ -296,7 +297,7 @@ onMounted(() => {
 }
 
 .empty-state p {
-  color: rgba(255, 255, 255, 0.6);
+  color: #8E8EA0;
   margin-bottom: 20px;
 }
 
@@ -311,11 +312,11 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 16px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(124, 111, 247, 0.05);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(0, 0, 0, 0.06);
   padding: 20px;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -323,14 +324,14 @@ onMounted(() => {
 
 .room-card:hover {
   transform: translateY(-4px);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3);
-  border-color: rgba(255, 107, 53, 0.3);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.08);
+  border-color: rgba(124, 111, 247, 0.3);
 }
 
 .room-icon-wrapper {
   width: 56px;
   height: 56px;
-  background: linear-gradient(135deg, rgba(255, 107, 53, 0.2) 0%, rgba(255, 210, 63, 0.2) 100%);
+  background: linear-gradient(135deg, rgba(124, 111, 247, 0.2) 0%, rgba(255, 210, 63, 0.2) 100%);
   border-radius: 14px;
   display: flex;
   align-items: center;
@@ -348,7 +349,7 @@ onMounted(() => {
 .room-name {
   font-size: 18px;
   font-weight: 600;
-  color: #ffffff;
+  color: #1A1A2E;
   margin: 0 0 8px 0;
 }
 
@@ -374,12 +375,12 @@ onMounted(() => {
 
 .room-time {
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.5);
+  color: #8E8EA0;
 }
 
 .room-creator {
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.6);
+  color: #8E8EA0;
   margin: 0;
 }
 
@@ -400,13 +401,13 @@ onMounted(() => {
 }
 
 .enter-btn {
-  background: rgba(255, 107, 53, 0.2);
-  border: 1px solid rgba(255, 107, 53, 0.4);
-  color: #ff6b35;
+  background: rgba(124, 111, 247, 0.2);
+  border: 1px solid rgba(124, 111, 247, 0.4);
+  color: #7C6FF7;
 }
 
 .enter-btn:hover {
-  background: rgba(255, 107, 53, 0.3);
+  background: rgba(124, 111, 247, 0.3);
 }
 
 .delete-btn {
@@ -421,14 +422,14 @@ onMounted(() => {
 
 /* 创建对话框 */
 .create-dialog :deep(.el-dialog) {
-  background: rgba(26, 26, 46, 0.95);
+  background: rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(0, 0, 0, 0.06);
   border-radius: 20px;
 }
 
 .create-dialog :deep(.el-dialog__title) {
-  color: #ffffff;
+  color: #1A1A2E;
   font-size: 18px;
   font-weight: 600;
 }
@@ -448,23 +449,23 @@ onMounted(() => {
 .form-group label {
   font-size: 14px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.8);
+  color: #1A1A2E;
 }
 
 .dark-input {
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: #ffffff;
+  background: rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(124, 111, 247, 0.15);
+  color: #1A1A2E;
   border-radius: 10px;
 }
 
 .dark-input::placeholder {
-  color: rgba(255, 255, 255, 0.5);
+  color: #8E8EA0;
 }
 
 .dark-select :deep(.el-select__wrapper) {
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(124, 111, 247, 0.15);
   border-radius: 10px;
 }
 
@@ -475,16 +476,16 @@ onMounted(() => {
 }
 
 .cancel-btn {
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: rgba(255, 255, 255, 0.8);
+  background: rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(124, 111, 247, 0.15);
+  color: #1A1A2E;
   padding: 10px 24px;
   border-radius: 10px;
   font-weight: 600;
 }
 
 .submit-btn {
-  background: linear-gradient(135deg, #ff6b35 0%, #ff8c42 100%);
+  background: linear-gradient(135deg, #7C6FF7 0%, #9B8FFF 100%);
   border: none;
   color: white;
   padding: 10px 24px;

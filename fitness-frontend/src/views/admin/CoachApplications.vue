@@ -41,9 +41,10 @@ const getApplications = async () => {
   loading.value = true
   try {
     const params = searchForm.value.status ? { status: searchForm.value.status } : {}
-    const response = await get('/admin/coach-applications', params)
+    const response = await get('/api/user/admin/coach-applications', params)
+    const raw = response.data || response
     // 过滤出有教练申请记录的用户
-    applications.value = response.filter((app: any) => app.coachApplicationStatus)
+    applications.value = (Array.isArray(raw) ? raw : (raw.data || [])).filter((app: any) => app.coachApplicationStatus)
     total.value = applications.value.length
   } catch (error) {
     console.error('获取教练申请列表失败:', error)
@@ -87,7 +88,7 @@ const processApplication = async (status: string) => {
   if (!currentApplication.value) return
   
   try {
-    await put(`/admin/coach-applications/${currentApplication.value.id}`, {}, { params: { status } })
+    await put(`/api/user/admin/coach-applications/${currentApplication.value.id}`, {}, { params: { status } })
     ElMessage.success(`教练申请已${status === 'APPROVED' ? '批准' : '拒绝'}`)
     closeDialog()
     getApplications() // 刷新列表
@@ -239,7 +240,7 @@ onMounted(() => {
       </template>
     </el-dialog>
   </div>
-
+</template>
 
 <style scoped>
 /* 教练申请管理页面样式 */

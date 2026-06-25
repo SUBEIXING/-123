@@ -62,18 +62,29 @@ public class TrainingProgressService {
     
     // 计算连续训练天数
     private int calculateConsecutiveDays(List<TrainingRecord> records) {
-        if (records.isEmpty()) {
+        if (records == null || records.isEmpty()) {
             return 0;
         }
         
-        // 按训练日期排序（假设已经按日期排序）
-        records.sort((r1, r2) -> r1.getExerciseDate().compareTo(r2.getExerciseDate()));
+        // 过滤掉没有训练日期的记录
+        List<TrainingRecord> validRecords = new java.util.ArrayList<>();
+        for (TrainingRecord r : records) {
+            if (r.getExerciseDate() != null) {
+                validRecords.add(r);
+            }
+        }
+        if (validRecords.isEmpty()) {
+            return 0;
+        }
+        
+        // 按训练日期排序
+        validRecords.sort((r1, r2) -> r1.getExerciseDate().compareTo(r2.getExerciseDate()));
         
         int consecutiveDays = 1;
-        Date lastDate = records.get(0).getExerciseDate();
+        Date lastDate = validRecords.get(0).getExerciseDate();
         
-        for (int i = 1; i < records.size(); i++) {
-            Date currentDate = records.get(i).getExerciseDate();
+        for (int i = 1; i < validRecords.size(); i++) {
+            Date currentDate = validRecords.get(i).getExerciseDate();
             long diffInDays = TimeUnit.DAYS.convert(
                 currentDate.getTime() - lastDate.getTime(), TimeUnit.MILLISECONDS);
             
@@ -96,7 +107,13 @@ public class TrainingProgressService {
     
     // 获取用户的所有训练进度
     public List<TrainingProgress> getTrainingProgressByUserId(Long userId) {
-        return trainingProgressRepository.findByUserId(userId);
+        List<TrainingProgress> list = trainingProgressRepository.findByUserId(userId);
+        for (TrainingProgress p : list) {
+            if (p.getLastTrainingDate() == null) {
+                p.setLastTrainingDate(p.getCreateTime());
+            }
+        }
+        return list;
     }
     
     // 获取计划的训练进度

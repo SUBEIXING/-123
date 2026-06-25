@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
 import { ElMessage } from 'element-plus'
+import { Refresh } from '@element-plus/icons-vue'
 import { get } from '../../utils/axios'
 import { useUserStore } from '../../store'
 
@@ -12,7 +13,7 @@ const loading = ref(false)
 const loadTrainingProgress = async () => {
   try {
     loading.value = true
-    const userId = userStore.userInfo?.id || userStore.userInfo?.userId || localStorage.getItem('userId') || 1
+    const userId = userStore.userId
     if (!userId) {
       ElMessage.error('请先登录')
       return
@@ -32,7 +33,7 @@ const loadTrainingProgress = async () => {
 const loadTrainingRecords = async () => {
   try {
     loading.value = true
-    const userId = userStore.userInfo?.id || userStore.userInfo?.userId || localStorage.getItem('userId') || 1
+    const userId = userStore.userId
     if (!userId) {
       ElMessage.error('请先登录')
       return
@@ -240,7 +241,7 @@ onMounted(() => {
 <style scoped>
 .training-progress-container {
   min-height: 100vh;
-  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+  background: linear-gradient(135deg, #FFFFFF 0%, #F8F9FB 50%, #F0EEFF 100%);
   padding: 20px;
 }
 
@@ -254,15 +255,15 @@ onMounted(() => {
 .page-title {
   font-size: 28px;
   font-weight: 700;
-  color: #ffffff;
+  color: #1A1A2E;
   margin: 0;
-  text-shadow: 0 2px 10px rgba(255, 107, 53, 0.3);
+  text-shadow: 0 2px 10px rgba(124, 111, 247, 0.3);
 }
 
 .refresh-btn {
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: rgba(255, 255, 255, 0.8);
+  background: rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(124, 111, 247, 0.15);
+  color: #1A1A2E;
   padding: 10px 20px;
   border-radius: 10px;
   font-weight: 600;
@@ -270,17 +271,17 @@ onMounted(() => {
 }
 
 .refresh-btn:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(124, 111, 247, 0.15);
 }
 
 .glass-card {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(124, 111, 247, 0.05);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(0, 0, 0, 0.06);
   padding: 24px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
 }
 
 /* 骨架屏 */
@@ -334,13 +335,13 @@ onMounted(() => {
 .empty-icon-wrapper {
   width: 80px;
   height: 80px;
-  background: rgba(255, 107, 53, 0.1);
+  background: rgba(124, 111, 247, 0.1);
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   margin: 0 auto 20px;
-  border: 2px solid rgba(255, 107, 53, 0.3);
+  border: 2px solid rgba(124, 111, 247, 0.3);
 }
 
 .empty-icon {
@@ -348,7 +349,7 @@ onMounted(() => {
 }
 
 .empty-card p {
-  color: rgba(255, 255, 255, 0.6);
+  color: #8E8EA0;
   margin-bottom: 20px;
 }
 
@@ -361,19 +362,19 @@ onMounted(() => {
 }
 
 .stat-card {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(124, 111, 247, 0.05);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(0, 0, 0, 0.06);
   padding: 24px;
   transition: all 0.3s ease;
 }
 
 .stat-card:hover {
   transform: translateY(-4px);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3);
-  border-color: rgba(255, 107, 53, 0.3);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.08);
+  border-color: rgba(124, 111, 247, 0.3);
 }
 
 .card-header {
@@ -386,7 +387,7 @@ onMounted(() => {
 .card-header h3 {
   font-size: 16px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.8);
+  color: #1A1A2E;
   margin: 0;
 }
 
@@ -419,7 +420,7 @@ onMounted(() => {
 
 .circle-bg {
   fill: none;
-  stroke: rgba(255, 255, 255, 0.1);
+  stroke: rgba(0, 0, 0, 0.06);
   stroke-width: 8;
 }
 
@@ -441,7 +442,7 @@ onMounted(() => {
 .circle-value {
   font-size: 32px;
   font-weight: 700;
-  background: linear-gradient(135deg, #ff6b35 0%, #ffd23f 100%);
+  background: linear-gradient(135deg, #7C6FF7 0%, #ffd23f 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -452,11 +453,11 @@ onMounted(() => {
   justify-content: center;
   gap: 20px;
   font-size: 14px;
-  color: rgba(255, 255, 255, 0.7);
+  color: #5A6070;
 }
 
 .progress-details strong {
-  color: #ffffff;
+  color: #1A1A2E;
 }
 
 /* 连续训练卡片 */
@@ -468,7 +469,7 @@ onMounted(() => {
 .stat-value {
   font-size: 48px;
   font-weight: 700;
-  background: linear-gradient(135deg, #ff6b35 0%, #ff8c42 100%);
+  background: linear-gradient(135deg, #7C6FF7 0%, #9B8FFF 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -476,13 +477,13 @@ onMounted(() => {
 
 .stat-label {
   font-size: 14px;
-  color: rgba(255, 255, 255, 0.6);
+  color: #8E8EA0;
   margin-top: 8px;
 }
 
 .streak-bar {
   height: 6px;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.06);
   border-radius: 3px;
   overflow: hidden;
   margin-bottom: 16px;
@@ -490,14 +491,14 @@ onMounted(() => {
 
 .streak-fill {
   height: 100%;
-  background: linear-gradient(90deg, #ff6b35 0%, #ffd23f 100%);
+  background: linear-gradient(90deg, #7C6FF7 0%, #ffd23f 100%);
   border-radius: 3px;
   transition: width 0.5s ease;
 }
 
 .last-training {
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.6);
+  color: #8E8EA0;
   text-align: center;
 }
 
@@ -513,7 +514,7 @@ onMounted(() => {
 
 .rate-label {
   font-size: 14px;
-  color: rgba(255, 255, 255, 0.6);
+  color: #8E8EA0;
 }
 
 .rate-value {
@@ -530,7 +531,7 @@ onMounted(() => {
 .empty-records {
   text-align: center;
   padding: 40px;
-  color: rgba(255, 255, 255, 0.5);
+  color: #8E8EA0;
 }
 
 .records-table {
@@ -542,10 +543,10 @@ onMounted(() => {
   grid-template-columns: 120px 120px 100px 100px 100px 120px 1fr;
   gap: 12px;
   padding: 12px 16px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(124, 111, 247, 0.05);
   border-radius: 8px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.8);
+  color: #1A1A2E;
   font-size: 14px;
   margin-bottom: 8px;
 }
@@ -556,7 +557,7 @@ onMounted(() => {
   gap: 12px;
   padding: 12px 16px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  color: rgba(255, 255, 255, 0.8);
+  color: #1A1A2E;
   font-size: 14px;
   align-items: center;
 }
@@ -570,8 +571,8 @@ onMounted(() => {
   border-radius: 20px;
   font-size: 12px;
   font-weight: 500;
-  background: rgba(255, 107, 53, 0.2);
-  color: #ff6b35;
+  background: rgba(124, 111, 247, 0.2);
+  color: #7C6FF7;
   text-align: center;
 }
 
@@ -595,7 +596,7 @@ onMounted(() => {
 }
 
 .notes {
-  color: rgba(255, 255, 255, 0.6);
+  color: #8E8EA0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

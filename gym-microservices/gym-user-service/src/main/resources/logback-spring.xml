@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <!-- 服务名称 -->
+    <springProperty scope="context" name="SERVICE_NAME" source="spring.application.name" defaultValue="gym-user-service"/>
+
+    <!-- 彩色控制台输出 -->
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} %highlight(%-5level) [%thread] %cyan(%logger{36}) - %msg%n</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <!-- Logstash TCP 输出（异步，不阻塞应用） -->
+    <appender name="LOGSTASH" class="net.logstash.logback.appender.LogstashTcpSocketAppender">
+        <destination>localhost:5000</destination>
+        <!-- 连接超时 5 秒 -->
+        <connectionTimeout>5000</connectionTimeout>
+        <!-- 写入超时 5 秒 -->
+        <writeTimeout>5000</writeTimeout>
+        <!-- 核心编码器 -->
+        <encoder class="net.logstash.logback.encoder.LoggingEventCompositeJsonEncoder">
+            <providers>
+                <!-- 时间戳 -->
+                <timestamp>
+                    <timeZone>Asia/Shanghai</timeZone>
+                </timestamp>
+                <!-- 日志级别 -->
+                <logLevel/>
+                <!-- 线程名 -->
+                <threadName/>
+                <!-- Logger 名 -->
+                <loggerName/>
+                <!-- 消息 -->
+                <message/>
+                <!-- 异常堆栈 -->
+                <stackTrace>
+                    <throwableConverter class="net.logstash.logback.stacktrace.ShortenedThrowableConverter">
+                        <maxDepthPerThrowable>30</maxDepthPerThrowable>
+                        <maxLength>2048</maxLength>
+                        <shortenedClassNameLength>20</shortenedClassNameLength>
+                        <rootCauseFirst>true</rootCauseFirst>
+                    </throwableConverter>
+                </stackTrace>
+                <!-- 自定义字段（MDC） -->
+                <mdc/>
+                <!-- 固定字段 -->
+                <pattern>
+                    <pattern>
+                        { "serviceName": "${SERVICE_NAME}" }
+                    </pattern>
+                </pattern>
+            </providers>
+        </encoder>
+    </appender>
+
+    <!-- 异步包装 Logstash Appender -->
+    <appender name="ASYNC_LOGSTASH" class="ch.qos.logback.classic.AsyncAppender">
+        <appender-ref ref="LOGSTASH"/>
+        <queueSize>8192</queueSize>
+        <discardingThreshold>0</discardingThreshold>
+        <includeCallerData>false</includeCallerData>
+        <neverBlock>true</neverBlock>
+    </appender>
+
+    <!-- 根日志级别 -->
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="ASYNC_LOGSTASH"/>
+    </root>
+
+    <!-- 项目包日志级别 -->
+    <logger name="com.hxx.gym" level="DEBUG"/>
+</configuration>

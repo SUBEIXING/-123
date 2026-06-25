@@ -1,5 +1,7 @@
 package com.hxx.gym.controller;
 
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -9,19 +11,25 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+@Slf4j
 @Controller
 @RequestMapping("/api/ai")
 public class AIController {
 
     private final RestTemplate restTemplate = new RestTemplate();
-    private final String QWEN_API_URL = "https://dashscope.aliyuncs.com/api/v1/services/aigc/text-generation/generation";
-    private final String API_KEY = "sk-7d8acf2cc4724e5d908222d8221e19f6";
+    
+    @Value("${ai.qwen.api-key:}")
+    private String apiKey;
+    
+    @Value("${ai.qwen.base-url:https://dashscope.aliyuncs.com}")
+    private String baseUrl;
     
     // 本地缓存，用于存储AI响应
     private final ConcurrentHashMap<String, CachedResponse> cache = new ConcurrentHashMap<>();
@@ -30,20 +38,20 @@ public class AIController {
     @PostMapping("/chat")
     @ResponseBody
     public ResponseEntity<?> chat(@RequestBody Map<String, Object> request) {
-        System.out.println("=====================================");
-        System.out.println("收到AI请求:");
-        System.out.println("Model: " + request.get("model"));
-        System.out.println("Temperature: " + request.get("temperature"));
-        System.out.println("Max tokens: " + request.get("max_tokens"));
-        System.out.println("=====================================");
+        log.info("收到AI请求: Model={}, Temperature={}, MaxTokens={}", 
+                request.get("model"), request.get("temperature"), request.get("max_tokens"));
+        
+        // 检查API密钥是否配置
+        if (apiKey == null || apiKey.isEmpty()) {
+            log.error("AI API密钥未配置");
+            return ResponseEntity.status(503).body(createErrorResponse("AI服务暂不可用", "API密钥未配置"));
+        }
         
         try {
             // 检查请求参数
             if (request.get("model") == null || request.get("messages") == null) {
-                System.err.println("请求参数不完整");
-                Map<String, Object> errorResponse = new HashMap<>();
-                errorResponse.put("error", "请求参数不完整");
-                return ResponseEntity.status(400).body(errorResponse);
+                log.warn("请求参数不完整");
+                return ResponseEntity.status(400).body(createErrorResponse("请求参数不完整", "缺少model或messages参数"));
             }
             
             // 生成缓存键
@@ -52,18 +60,18 @@ public class AIController {
             // 检查缓存
             CachedResponse cachedResponse = cache.get(cacheKey);
             if (cachedResponse != null && !isCacheExpired(cachedResponse)) {
-                System.out.println("从缓存获取AI响应");
+                log.debug("从缓存获取AI响应");
                 return ResponseEntity.ok(cachedResponse.getResponse());
             }
             
             // 设置请求头
             HttpHeaders headers = new HttpHeaders();
             headers.set("Content-Type", "application/json");
-            headers.set("Authorization", "Bearer " + API_KEY);
+            headers.set("Authorization", "Bearer " + apiKey);
 
             // 转换请求体为千问API格式
             Map<String, Object> qwenRequest = new HashMap<>();
-            qwenRequest.put("model", "qwen-max");
+            qwenRequest.put("model", request.get("model"));
             
             // 构建input字段
             Map<String, Object> input = new HashMap<>();
@@ -80,19 +88,20 @@ public class AIController {
             HttpEntity<Map<String, Object>> entity = new HttpEntity<>(qwenRequest, headers);
 
             // 调用千问API
-            System.out.println("开始调用千问API...");
+            String apiUrl = baseUrl + "/api/v1/services/aigc/text-generation/generation";
+            log.info("开始调用千问API: {}", apiUrl);
             
             long startTime = System.currentTimeMillis();
             
             ResponseEntity<Map> response = restTemplate.exchange(
-                    QWEN_API_URL,
+                    apiUrl,
                     HttpMethod.POST,
                     entity,
                     Map.class
             );
             
             long endTime = System.currentTimeMillis();
-            System.out.println("千问API调用完成，耗时: " + (endTime - startTime) + "ms");
+            log.info("千问API调用完成，耗时: {}ms", (endTime - startTime));
             
             // 缓存响应
             cache.put(cacheKey, new CachedResponse(response.getBody(), System.currentTimeMillis()));
@@ -101,20 +110,22 @@ public class AIController {
             cleanupExpiredCache();
             
             return ResponseEntity.ok(response.getBody());
+        } catch (RestClientException e) {
+            log.error("调用AI API失败: {}", e.getMessage(), e);
+            return ResponseEntity.status(500).body(createErrorResponse("调用AI API失败", e.getMessage()));
         } catch (Exception e) {
-            System.err.println("=====================================");
-            System.err.println("调用AI API失败:");
-            System.err.println("错误类型: " + e.getClass().getName());
-            System.err.println("错误消息: " + e.getMessage());
-            System.err.println("=====================================");
-            
-            // 返回详细的错误信息
-            Map<String, Object> errorResponse = new HashMap<>();
-            errorResponse.put("error", "调用AI API失败");
-            errorResponse.put("message", e.getMessage());
-            
-            return ResponseEntity.status(500).body(errorResponse);
+            log.error("AI请求处理异常: {}", e.getMessage(), e);
+            return ResponseEntity.status(500).body(createErrorResponse("服务内部错误", e.getMessage()));
         }
+    }
+    
+    private Map<String, Object> createErrorResponse(String error, String message) {
+        Map<String, Object> errorResponse = new HashMap<>();
+        errorResponse.put("error", error);
+        errorResponse.put("message", message);
+        errorResponse.put("service", "AI Chat");
+        errorResponse.put("status", "unavailable");
+        return errorResponse;
     }
     
     // 生成缓存键

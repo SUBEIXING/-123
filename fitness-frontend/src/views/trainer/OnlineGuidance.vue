@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { ref, onMounted, watch, onUnmounted } from 'vue'
-import { ElMessage, ElTable, ElTableColumn, ElButton, ElDialog, ElForm, ElFormItem, ElInput, ElSelect, ElOption, ElTextarea, ElDescriptions, ElDescriptionsItem, ElEmpty } from 'element-plus'
+import { ref, onMounted, watch, onUnmounted, computed } from 'vue'
+import { ElMessage, ElTable, ElTableColumn, ElButton, ElDialog, ElForm, ElFormItem, ElInput, ElSelect, ElOption, ElTextarea, ElDescriptions, ElDescriptionsItem, ElEmpty, ElIcon } from 'element-plus'
 import { Loading, Check, Warning } from '@element-plus/icons-vue'
 import { useUserStore } from '../../store'
-import SockJS from 'sockjs-client'
-import Stomp from 'stompjs'
+import { chatState, getStomp } from '../../store/chat'
 import { get, post } from '@/utils/axios'
 
 const userStore = useUserStore()
@@ -45,10 +44,10 @@ const messages = ref<Message[]>([])
 const newMessage = ref('')
 // 加载状态
 const loading = ref(false)
-// STOMP客户端
-let stompClient: Stomp.Client | null = null
-// WebSocket连接状态
-const wsConnected = ref(false)
+// STOMP客户端（使用全局连接）
+let localSubscription: any = null
+// WebSocket连接状态（使用全局状态）
+const wsConnected = computed(() => chatState.wsConnected)
 
 // 获取学员列表
 const getStudents = async () => {
@@ -204,9 +203,7 @@ const loadStudentAdvice = async (studentId: number) => {
   try {
     if (adviceType.value === 'dietary') {
       // 获取饮食建议
-      const response = await get('/api/diet/advice/latest', {
-        userId: studentId
-      })
+      const response = await get(`/api/diet/advice/user/${studentId}`)
       if (response.data) {
         studentAdvice.value = response.data
       }
@@ -282,90 +279,73 @@ const updateStudentStatus = (studentId: number, isOnline: boolean) => {
   }
 }
 
-// 连接WebSocket
-const connectWebSocket = () => {
-  try {
-    // 创建SockJS连接，直接连接到后端WebSocket端口
-    const socket = new SockJS('http://localhost:8301/ws')
+// 使用全局WebSocket连接（Layout.vue中已建立）
+const initGlobalChatHandler = () => {
+  const trainerId = userStore.userInfo?.id || 0
+  console.log('初始化全局消息处理器，教练ID:', trainerId)
+  
+  // 注册全局消息处理器
+  ;(window as any).__globalChatHandler = (m: any) => {
+    // 跳过自己发出的消息
+    if (m.senderId === trainerId) return
     
-    // 创建STOMP客户端
-    stompClient = Stomp.over(socket)
-    
-    // 获取教练ID
-    const trainerId = userStore.userInfo?.id || 0
-    console.log('WebSocket连接，教练ID:', trainerId)
-    
-    // 连接到STOMP服务器，传递用户身份
-    stompClient.connect({ 'userId': trainerId.toString() }, () => {
-      console.log('STOMP连接已打开')
-      wsConnected.value = true
-      ElMessage.success('已连接到消息服务器')
-      
-      // 订阅在线状态更新
-      stompClient?.subscribe('/topic/online-status', (message) => {
-        try {
-          const statusUpdate = JSON.parse(message.body)
-          console.log('收到在线状态更新:', statusUpdate)
-          updateStudentStatus(statusUpdate.userId, statusUpdate.isOnline)
-        } catch (error) {
-          console.error('解析在线状态更新失败:', error)
-        }
+    // 如果当前选中了学员，且消息来自该学员或发给该学员
+    if (selectedStudent.value &&
+        (m.senderId === selectedStudent.value.id ||
+         m.receiverId === selectedStudent.value.id)) {
+      messages.value.push({
+        id: Date.now(),
+        content: m.content,
+        sender: 'student',
+        senderId: m.senderId,
+        senderName: '学员',
+        timestamp: new Date(m.timestamp).toLocaleString('zh-CN') || new Date().toLocaleString('zh-CN'),
+        read: true
       })
-    }, (error) => {
-      console.error('STOMP连接错误:', error)
-      wsConnected.value = false
-      ElMessage.error('与消息服务器的连接出现错误')
-    })
-    
-  } catch (error) {
-    console.error('WebSocket连接失败:', error)
-    wsConnected.value = false
-    ElMessage.error('连接消息服务器失败')
+      window.dispatchEvent(new CustomEvent('new-message'))
+    }
   }
 }
 
-// 订阅学员消息
+// 订阅学员消息（使用全局连接）
 const subscribeToStudentMessages = (studentId: number) => {
+  const stompClient = getStomp()
   if (stompClient && stompClient.connected) {
-    // 订阅指定学员的消息队列
     const trainerId = userStore.userInfo?.id || 0
     console.log('订阅消息，教练ID:', trainerId, '学员ID:', studentId)
     
-    const subscription = stompClient.subscribe('/user/queue/messages', (message) => {
+    // 取消之前的订阅
+    if (localSubscription) {
+      localSubscription.unsubscribe()
+    }
+    
+    // 使用全局连接订阅消息
+    localSubscription = stompClient.subscribe('/user/queue/messages', (message: any) => {
       try {
-        console.log('收到消息:', message.body)
         const receivedMessage = JSON.parse(message.body)
-        console.log('消息详情 - senderId:', receivedMessage.senderId, ', receiverId:', receivedMessage.receiverId, ', trainerId:', trainerId, ', selectedStudentId:', selectedStudent.value?.id)
-        
-        // 处理与当前选中学员相关的消息，或者教练作为接收者的消息
-        if (selectedStudent.value && 
-            (receivedMessage.senderId === selectedStudent.value.id || 
-             receivedMessage.receiverId === selectedStudent.value.id ||
-             receivedMessage.receiverId === trainerId)) {
+        // 跳过自己发出的消息（本地已添加）
+        if (receivedMessage.senderId === trainerId) return
+
+        if (selectedStudent.value &&
+            (receivedMessage.senderId === selectedStudent.value.id ||
+             receivedMessage.receiverId === selectedStudent.value.id)) {
           messages.value.push({
             id: Date.now(),
             content: receivedMessage.content,
-            sender: receivedMessage.senderId === trainerId ? 'trainer' : 'student',
+            sender: 'student',
             senderId: receivedMessage.senderId,
-            senderName: receivedMessage.senderId === trainerId ? userStore.userInfo?.username || '教练' : '学员',
-            timestamp: new Date().toLocaleString('zh-CN'),
-            read: receivedMessage.senderId !== trainerId // 学员发送的消息默认为已读
+            senderName: '学员',
+            timestamp: new Date(receivedMessage.timestamp).toLocaleString('zh-CN') || new Date().toLocaleString('zh-CN'),
+            read: true
           })
-          
-          // 滚动到底部
-          setTimeout(() => {
-            const chatContainer = document.querySelector('.chat-messages')
-            if (chatContainer) {
-              chatContainer.scrollTop = chatContainer.scrollHeight
-            }
-          }, 100)
+          window.dispatchEvent(new CustomEvent('new-message'))
         }
       } catch (error) {
         console.error('解析WebSocket消息失败:', error)
       }
     })
     
-    console.log('订阅成功，订阅ID:', subscription.id)
+    console.log('订阅成功，订阅ID:', localSubscription.id)
   } else {
     console.error('WebSocket未连接，无法订阅消息')
   }
@@ -382,6 +362,7 @@ const sendMessage = () => {
     return
   }
   
+  const stompClient = getStomp()
   if (!stompClient?.connected) {
     ElMessage.error('消息服务器连接已断开，请刷新页面重试')
     return
@@ -459,166 +440,131 @@ onMounted(async () => {
   // 初始化用户信息
   await userStore.initUserInfo()
   getStudents()
-  connectWebSocket()
+  // 使用全局WebSocket连接，初始化消息处理器
+  initGlobalChatHandler()
 })
 
-// 组件卸载时关闭WebSocket连接
+// 组件卸载时清理订阅
 onUnmounted(() => {
-  if (stompClient) {
-    stompClient.disconnect()
-    console.log('STOMP连接已关闭')
+  // 取消本地订阅
+  if (localSubscription) {
+    localSubscription.unsubscribe()
+    localSubscription = null
   }
+  // 清理全局消息处理器
+  ;(window as any).__globalChatHandler = null
 })
 </script>
 
 <template>
-  <div>
-    <el-card style="margin-top: 20px;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-        <h3>在线指导</h3>
-        <div style="display: flex; align-items: center; gap: 10px;">
-          <el-tag :type="wsConnected ? 'success' : 'danger'" size="small">
-            <el-icon v-if="wsConnected"><Check /></el-icon>
-            <el-icon v-else><Warning /></el-icon>
-            {{ wsConnected ? '已连接' : '未连接' }}
-          </el-tag>
-          <el-button size="small" @click="connectWebSocket" :disabled="wsConnected">重新连接</el-button>
+  <div class="online-guidance-container">
+    <!-- 顶部标题栏 -->
+    <div class="section-header">
+      <h2>在线指导</h2>
+      <div class="header-right">
+        <span class="conn-badge" :class="{ connected: wsConnected }">
+          <span class="conn-dot"></span>
+          {{ wsConnected ? '已连接' : '未连接' }}
+        </span>
+        <button class="refresh-btn" @click="() => location.reload()" :disabled="wsConnected">刷新页面</button>
+      </div>
+    </div>
+
+    <div class="chat-container">
+      <!-- 学员列表 -->
+      <div class="student-sidebar">
+        <div class="sidebar-header">
+          <h3>学员列表</h3>
+          <span v-if="onlineStudents.length > 0" class="online-count">{{ onlineStudents.length }} 在线</span>
+        </div>
+        <div class="students-list">
+          <div v-if="loading" class="loading-text">加载中...</div>
+          <div v-else-if="students.length === 0" class="empty-block">
+            <span class="empty-icon">👥</span>
+            <p>暂无学员</p>
+          </div>
+          <div 
+            v-for="student in students" 
+            :key="student.id" 
+            class="student-item"
+            :class="{ active: selectedStudent?.id === student.id }"
+            @click="selectStudent(student)"
+          >
+            <div class="student-avatar">{{ (student.username || '学')[0] }}</div>
+            <div class="student-info">
+              <strong>{{ student.username }}</strong>
+              <span class="student-id">#{{ student.id }}</span>
+            </div>
+            <span class="status-dot" :class="{ online: student.status === 'online' }"></span>
+          </div>
         </div>
       </div>
-      
-      <div style="display: flex; gap: 20px; margin-top: 20px;">
-        <!-- 学员列表 -->
-        <el-card style="width: 300px; height: 600px; overflow: hidden;">
-          <template #header>
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-              <h4>学员列表</h4>
-              <el-tag size="small" type="success" v-if="onlineStudents.length > 0">
-                {{ onlineStudents.length }} 在线
-              </el-tag>
+
+      <!-- 聊天区域 -->
+      <div class="chat-main">
+        <!-- 聊天头部 -->
+        <div class="chat-header" v-if="selectedStudent">
+          <div class="chat-title">
+            <div class="trainer-avatar">{{ (selectedStudent.username || '学')[0] }}</div>
+            <div>
+              <h3>{{ selectedStudent.username }}</h3>
+              <span class="online-status" :class="{ online: selectedStudent.status === 'online' }">
+                {{ selectedStudent.status === 'online' ? '在线' : '离线' }}
+              </span>
             </div>
-          </template>
-          
-          <div style="height: 540px; overflow-y: auto;">
-            <el-table 
-              :data="students" 
-              stripe 
-              style="width: 100%" 
-              v-loading="loading"
-              @row-click="selectStudent"
-              :row-class-name="({ row }) => selectedStudent?.id === row.id ? 'selected-row' : ''"
+          </div>
+          <div class="chat-actions">
+            <button class="action-btn" @click="viewStudentAdvice('dietary')">饮食建议</button>
+            <button class="action-btn" @click="viewStudentAdvice('training')">训练建议</button>
+            <button class="action-btn" @click="exportChatHistory">导出聊天记录</button>
+          </div>
+        </div>
+        <div class="chat-header empty" v-else>
+          <span class="empty-tip">请选择一个学员开始聊天</span>
+        </div>
+
+        <!-- 聊天消息区域 -->
+        <div class="chat-messages">
+          <div v-if="loadingHistory" class="loading-text">加载历史消息中...</div>
+          <div v-else-if="messages.length === 0" class="empty-block">
+            <span class="empty-icon">💬</span>
+            <p>暂无聊天记录</p>
+          </div>
+          <div v-else>
+            <div 
+              v-for="message in messages" 
+              :key="message.id"
+              class="msg-row"
+              :class="{ mine: message.sender === 'trainer' }"
             >
-              <el-table-column prop="id" label="学员ID" width="80"></el-table-column>
-              <el-table-column prop="username" label="学员名称" width="120"></el-table-column>
-              <el-table-column prop="status" label="状态" width="80">
-                <template #default="scope">
-                  <el-tag :type="scope.row.status === 'online' ? 'success' : 'info'">
-                    {{ scope.row.status === 'online' ? '在线' : '离线' }}
-                  </el-tag>
-                </template>
-              </el-table-column>
-              <el-table-column prop="lastSeen" label="最后在线" width="150">
-                <template #default="scope">
-                  {{ scope.row.lastSeen || '未知' }}
-                </template>
-              </el-table-column>
-              <el-table-column label="操作" width="100">
-                <template #default="scope">
-                  <el-button size="small" @click.stop="viewStudentProfile(scope.row)">查看资料</el-button>
-                </template>
-              </el-table-column>
-            </el-table>
-          </div>
-        </el-card>
-        
-        <!-- 聊天区域 -->
-        <el-card style="flex: 1; height: 600px; overflow: hidden;">
-          <!-- 聊天头部 -->
-          <template #header>
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-              <h4 v-if="selectedStudent">与 {{ selectedStudent.username }} 聊天</h4>
-              <h4 v-else style="color: #999;">请选择一个学员开始聊天</h4>
-              <div style="display: flex; align-items: center; gap: 10px;">
-                <el-tag v-if="selectedStudent && selectedStudent.status === 'online'" type="success">在线</el-tag>
-                <el-tag v-else-if="selectedStudent" type="info">离线</el-tag>
-                <el-button v-if="selectedStudent" size="small" @click="viewStudentAdvice('dietary')">饮食建议</el-button>
-                <el-button v-if="selectedStudent" size="small" @click="viewStudentAdvice('training')">训练建议</el-button>
-                <el-button v-if="selectedStudent" size="small" @click="exportChatHistory">导出聊天记录</el-button>
-              </div>
-            </div>
-          </template>
-          
-          <!-- 聊天消息区域 -->
-          <div style="height: 450px; overflow-y: auto; padding: 20px; background-color: #f5f7fa; border-radius: 8px; margin-bottom: 20px;">
-            <div v-if="loadingHistory" style="text-align: center; color: #999; margin-top: 50px;">
-              <el-icon class="is-loading"><Loading /></el-icon>
-              <span style="margin-left: 10px;">加载历史消息中...</span>
-            </div>
-            <div v-else-if="messages.length === 0" style="text-align: center; color: #999; margin-top: 50px;">
-              暂无聊天记录
-            </div>
-            <div v-else>
-              <div 
-                v-for="message in messages" 
-                :key="message.id"
-                style="margin-bottom: 15px; display: flex;" 
-                :style="{ justifyContent: message.sender === 'trainer' ? 'flex-end' : 'flex-start' }"
-              >
-                <div v-if="message.sender === 'student'" style="display: flex; gap: 10px; max-width: 70%;">
-                  <img src="https://randomuser.me/api/portraits/men/32.jpg" alt="avatar" style="width: 40px; height: 40px; border-radius: 50%;" />
-                  <div style="background-color: white; padding: 10px 15px; border-radius: 18px; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);">
-                    <p style="margin: 0 0 5px 0; font-size: 12px; color: #909399;">{{ message.senderName }}</p>
-                    <p style="margin: 0; font-size: 14px;">{{ message.content }}</p>
-                    <div style="margin: 5px 0 0 0; display: flex; justify-content: flex-end; align-items: center; gap: 5px;">
-                      <p style="margin: 0; font-size: 12px; color: #909399;">{{ message.timestamp }}</p>
-                      <el-icon v-if="message.read" style="font-size: 12px; color: #67c23a;"><Check /></el-icon>
-                    </div>
-                  </div>
-                </div>
-                <div v-else style="display: flex; gap: 10px; max-width: 70%;">
-                  <div style="background-color: #409eff; color: white; padding: 10px 15px; border-radius: 18px; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1); position: relative;">
-                    <div v-if="!message.withdrawn">
-                      <p style="margin: 0; font-size: 14px;">{{ message.content }}</p>
-                      <div style="margin: 5px 0 0 0; display: flex; justify-content: space-between; align-items: center;">
-                        <p style="margin: 0; font-size: 12px; opacity: 0.8;">{{ message.timestamp }}</p>
-                        <div v-if="message.status" style="font-size: 12px; opacity: 0.8; display: flex; align-items: center;">
-                          <el-icon v-if="message.status === 'sending'" class="is-loading"><Loading /></el-icon>
-                          <el-icon v-else-if="message.status === 'sent'" style="color: #67c23a;"><Check /></el-icon>
-                          <el-icon v-else-if="message.status === 'failed'" style="color: #f56c6c;"><Warning /></el-icon>
-                          <span style="margin-left: 5px;">
-                            {{ message.status === 'sending' ? '发送中' : message.status === 'sent' ? '已发送' : '发送失败' }}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                    <div v-else style="font-style: italic; opacity: 0.7;">
-                      <p style="margin: 0; font-size: 12px;">消息已撤回</p>
-                      <p style="margin: 5px 0 0 0; font-size: 10px;">{{ message.withdrawnAt }}</p>
-                    </div>
-                    <div v-if="!message.withdrawn && message.sender === 'trainer'" style="position: absolute; top: -5px; right: -5px;">
-                      <el-dropdown @command="(command) => { if (command === 'withdraw') withdrawMessage(message.id) }">
-                        <el-icon style="font-size: 14px; cursor: pointer; opacity: 0.6;"><More /></el-icon>
-                        <template #dropdown>
-                          <el-dropdown-menu>
-                            <el-dropdown-item command="withdraw">撤回消息</el-dropdown-item>
-                          </el-dropdown-menu>
-                        </template>
-                      </el-dropdown>
-                    </div>
-                  </div>
-                  <img src="https://randomuser.me/api/portraits/men/67.jpg" alt="avatar" style="width: 40px; height: 40px; border-radius: 50%;" />
+              <div class="msg-bubble" :class="{ mine: message.sender === 'trainer' }">
+                <div class="msg-name" v-if="message.sender !== 'trainer'">{{ message.senderName }}</div>
+                <div class="msg-text">{{ message.content }}</div>
+                <div class="msg-footer">
+                  <span class="msg-time">{{ message.timestamp }}</span>
+                  <span v-if="message.sender === 'trainer'" class="msg-status">
+                    <span v-if="message.status === 'sending'" class="status-icon loading">●</span>
+                    <span v-else-if="message.status === 'sent'" class="status-icon sent">✓</span>
+                    <span v-else-if="message.status === 'failed'" class="status-icon failed">✕</span>
+                  </span>
                 </div>
               </div>
             </div>
           </div>
-          
-          <!-- 消息输入区域 -->
-          <div style="display: flex; gap: 10px;">
-            <el-input v-model="newMessage" placeholder="输入消息" style="flex: 1;" @keyup.enter="sendMessage" />
-            <el-button type="primary" @click="sendMessage" :disabled="!selectedStudent">发送</el-button>
-          </div>
-        </el-card>
+        </div>
+
+        <!-- 消息输入区域 -->
+        <div class="chat-input" v-if="selectedStudent">
+          <input 
+            v-model="newMessage" 
+            placeholder="输入消息..." 
+            class="msg-input" 
+            @keyup.enter="sendMessage"
+          />
+          <button class="send-btn" @click="sendMessage" :disabled="!newMessage.trim() || !chatState.wsConnected">发送</button>
+        </div>
       </div>
-    </el-card>
+    </div>
   </div>
   
   <!-- 学员资料对话框 -->
@@ -713,107 +659,451 @@ onUnmounted(() => {
       <el-button type="primary" style="margin-top: 20px;" @click="generateNewAdvice">生成建议</el-button>
     </div>
   </el-dialog>
-</template>
+
+  </template>
 
 <style scoped>
-/* 在线指导页面样式 */
 .online-guidance-container {
-  background-color: white;
-  padding: 20px;
-  border-radius: 4px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  padding-bottom: 40px;
 }
 
-.selected-row {
-  background-color: #ecf5ff !important;
-}
-
-.message-item {
+.section-header {
   display: flex;
-  margin-bottom: 15px;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
 }
 
-.trainer-message {
+.section-header h2 {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-main, #1E1B4B);
+  margin: 0;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.conn-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 16px;
+  font-size: 13px;
+  background: #FEF2F2;
+  color: #EF4444;
+}
+
+.conn-badge.connected {
+  background: #ECFDF5;
+  color: #10B981;
+}
+
+.conn-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #EF4444;
+}
+
+.conn-badge.connected .conn-dot {
+  background: #10B981;
+}
+
+.refresh-btn {
+  padding: 6px 14px;
+  border: 1px solid #E4E4ED;
+  border-radius: 8px;
+  font-size: 13px;
+  color: #6B7280;
+  background: transparent;
+  cursor: pointer;
+}
+
+.refresh-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.chat-container {
+  display: flex;
+  gap: 20px;
+  height: calc(100vh - 180px);
+}
+
+.student-sidebar {
+  width: 280px;
+  background: #fff;
+  border: 1px solid #EEECF4;
+  border-radius: 16px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  border-bottom: 1px solid #F0EEF4;
+}
+
+.sidebar-header h3 {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-main, #1E1B4B);
+  margin: 0;
+}
+
+.online-count {
+  font-size: 12px;
+  background: #ECFDF5;
+  color: #10B981;
+  padding: 4px 10px;
+  border-radius: 10px;
+  font-weight: 600;
+}
+
+.students-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px;
+}
+
+.loading-text {
+  text-align: center;
+  color: #9CA3AF;
+  padding: 40px 0;
+}
+
+.empty-block {
+  text-align: center;
+  padding: 60px 0;
+  color: #9CA3AF;
+}
+
+.empty-icon {
+  font-size: 48px;
+  display: block;
+  margin-bottom: 12px;
+}
+
+.student-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+  margin-bottom: 6px;
+}
+
+.student-item:hover {
+  background: #FAFAFE;
+}
+
+.student-item.active {
+  background: #EEF2FF;
+  border: 1px solid #DDD6FE;
+}
+
+.student-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #EEF2FF;
+  color: #6366F1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.student-info {
+  flex: 1;
+}
+
+.student-info strong {
+  font-size: 14px;
+  color: var(--text-main, #1E1B4B);
+  display: block;
+}
+
+.student-id {
+  font-size: 12px;
+  color: #8E8EA0;
+}
+
+.status-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #D4D4D8;
+}
+
+.status-dot.online {
+  background: #22C55E;
+}
+
+.chat-main {
+  flex: 1;
+  background: #fff;
+  border: 1px solid #EEECF4;
+  border-radius: 16px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.chat-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  border-bottom: 1px solid #F0EEF4;
+}
+
+.chat-header.empty {
+  justify-content: center;
+}
+
+.empty-tip {
+  color: #9CA3AF;
+}
+
+.chat-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.trainer-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #6366F1, #8B5CF6);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 18px;
+}
+
+.chat-title h3 {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-main, #1E1B4B);
+  margin: 0 0 4px;
+}
+
+.online-status {
+  font-size: 13px;
+  color: #8E8EA0;
+}
+
+.online-status.online {
+  color: #22C55E;
+}
+
+.chat-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.action-btn {
+  padding: 7px 14px;
+  border: 1px solid #E4E4ED;
+  border-radius: 8px;
+  font-size: 13px;
+  color: #6B7280;
+  background: transparent;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.action-btn:hover {
+  background: #F8F7FC;
+}
+
+.chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px;
+  background: #FAFAFE;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.msg-row {
+  display: flex;
+}
+
+.msg-row.mine {
   justify-content: flex-end;
 }
 
-.student-message {
-  justify-content: flex-start;
+.msg-bubble {
+  max-width: 75%;
+  padding: 10px 16px;
+  border-radius: 16px;
+  background: #F5F3FF;
+  border-bottom-left-radius: 4px;
+}
+
+.msg-bubble.mine {
+  background: linear-gradient(135deg, #6366F1, #8B5CF6);
+  border-bottom-right-radius: 4px;
+  border-bottom-left-radius: 16px;
+}
+
+.msg-name {
+  font-size: 11px;
+  color: #8E8EA0;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.msg-text {
+  font-size: 14px;
+  color: #1E1B4B;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.msg-bubble.mine .msg-text {
+  color: #fff;
+}
+
+.msg-footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.msg-time {
+  font-size: 11px;
+  color: #8E8EA0;
+}
+
+.msg-bubble.mine .msg-time {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.msg-status {
+  display: flex;
+  align-items: center;
+}
+
+.status-icon {
+  font-size: 12px;
+}
+
+.status-icon.loading {
+  color: rgba(255, 255, 255, 0.7);
+  animation: pulse 1s infinite;
+}
+
+.status-icon.sent {
+  color: #22C55E;
+}
+
+.status-icon.failed {
+  color: #EF4444;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+.chat-input {
+  display: flex;
+  gap: 10px;
+  padding: 14px 20px;
+  border-top: 1px solid #F0EEF4;
+}
+
+.msg-input {
+  flex: 1;
+  border: 1px solid #E4E4ED;
+  border-radius: 20px;
+  padding: 10px 18px;
+  font-size: 14px;
+  outline: none;
+  background: #F8F7FC;
+  color: #1E1B4B;
+}
+
+.msg-input:focus {
+  border-color: #6366F1;
+}
+
+.send-btn {
+  background: linear-gradient(135deg, #6366F1, #8B5CF6);
+  border: none;
+  color: #fff;
+  padding: 10px 22px;
+  border-radius: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.send-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 /* 响应式设计 */
 @media (max-width: 1200px) {
-  .el-card {
-    margin-top: 10px !important;
-  }
-  
   .chat-container {
     flex-direction: column;
   }
   
-  .student-list {
-    width: 100% !important;
-    height: 300px !important;
+  .student-sidebar {
+    width: 100%;
   }
   
-  .chat-area {
-    height: 500px !important;
+  .students-list {
+    height: 200px;
   }
 }
 
 @media (max-width: 768px) {
-  .el-card {
-    margin-top: 5px !important;
+  .section-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
   }
   
-  .chat-container {
-    gap: 10px !important;
+  .chat-actions {
+    flex-wrap: wrap;
   }
   
-  .student-list {
-    height: 250px !important;
-  }
-  
-  .chat-area {
-    height: 400px !important;
-  }
-  
-  .chat-messages {
-    height: 300px !important;
-    padding: 10px !important;
-  }
-  
-  .message-content {
-    max-width: 80% !important;
-    padding: 8px 12px !important;
-  }
-  
-  .avatar {
-    width: 32px !important;
-    height: 32px !important;
-    margin: 0 5px !important;
-  }
-}
-
-@media (max-width: 480px) {
-  .el-card {
-    padding: 10px !important;
-  }
-  
-  h3 {
-    font-size: 18px !important;
-  }
-  
-  h4 {
-    font-size: 16px !important;
+  .action-btn {
+    padding: 6px 12px;
+    font-size: 12px;
   }
   
   .chat-messages {
-    height: 250px !important;
+    padding: 12px 14px;
   }
   
-  .message-content {
-    max-width: 85% !important;
+  .msg-bubble {
+    max-width: 85%;
+    padding: 8px 14px;
   }
 }
 </style>

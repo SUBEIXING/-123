@@ -111,26 +111,43 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public User submitRoleApplication(Long userId, String requestedRole, String reason) {
-        // 由于数据库表中没有role_application_status字段，暂时返回null
-        return null;
+        User user = userMapper.selectById(userId);
+        if (user != null) {
+            user.setRoleApplicationStatus("PENDING");
+            user.setRequestedRole(requestedRole);
+            user.setRoleApplicationReason(reason);
+            user.setRoleApplicationTime(new Date());
+            user.setUpdateTime(new Date());
+            userMapper.updateById(user);
+        }
+        return user;
     }
 
     @Override
     public User processRoleApplication(Long userId, String status) {
-        // 由于数据库表中没有role_application_status字段，暂时返回null
-        return null;
+        User user = userMapper.selectById(userId);
+        if (user != null) {
+            user.setRoleApplicationStatus(status);
+            user.setUpdateTime(new Date());
+            if ("APPROVED".equals(status)) {
+                user.setRole(user.getRequestedRole());
+            }
+            userMapper.updateById(user);
+        }
+        return user;
     }
 
     @Override
     public List<User> getRoleApplications(String status) {
-        // 由于数据库表中没有role_application_status字段，暂时返回空列表
-        return java.util.Collections.emptyList();
+        if (status != null && !status.isEmpty()) {
+            return userMapper.findByRoleApplicationStatus(status);
+        }
+        return userMapper.selectList(null);
     }
 
     @Override
     public List<User> getAllRoleApplications() {
-        // 由于数据库表中没有role_application_status字段，暂时返回空列表
-        return java.util.Collections.emptyList();
+        return userMapper.selectList(null);
     }
 
     @Override

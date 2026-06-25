@@ -2,8 +2,8 @@ import axios from 'axios'
 
 // 创建axios实例
 const service = axios.create({
-  baseURL: '', // 不设置baseURL，直接使用完整路径
-  timeout: 60000 // 请求超时时间，增加到60秒以适应AI生成计划的时间
+  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8082',
+  timeout: 60000
 })
 
 // 请求拦截器

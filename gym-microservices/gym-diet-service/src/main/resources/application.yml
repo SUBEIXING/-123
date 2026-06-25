@@ -30,6 +30,7 @@ spring:
           enabled: false
       discovery:
         service: ${spring.application.name}
+        ip: 127.0.0.1
   rabbitmq:
     host: localhost
     port: 5672
@@ -54,8 +55,8 @@ jwt:
 
 ai:
   api:
-    key: sk-7d8acf2cc4724e5d908222d8221e19f6
-    url: https://ark.cn-beijing.volces.com/api/v3/chat/completions
+    key: ${AI_API_KEY:}
+    url: ${AI_API_URL:https://ark.cn-beijing.volces.com/api/v3/chat/completions}
 
 scheduling:
   diet:

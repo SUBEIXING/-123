@@ -1,6 +1,8 @@
 package com.hxx.gym.training.service.impl;
 
+import com.hxx.gym.common.result.Result;
 import com.hxx.gym.training.entity.TrainingPlan;
+import com.hxx.gym.training.feign.UserFeignClient;
 import com.hxx.gym.training.mapper.TrainingPlanMapper;
 import com.hxx.gym.training.mq.TrainingMessageProducer;
 import com.hxx.gym.training.service.TrainingPlanService;
@@ -10,6 +12,7 @@ import com.hxx.gym.common.cache.RedisCacheUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 
@@ -25,8 +28,12 @@ public class TrainingPlanServiceImpl implements TrainingPlanService {
     @Autowired(required = false)
     private TrainingMessageProducer mqProducer;
 
+    @Autowired
+    private UserFeignClient userFeignClient;
+
     private static final String CACHE_PLAN = "training:plan:";
     private static final String CACHE_PLANS_USER = "training:plans:user:";
+    private static final String CACHE_CURRENT_PLAN = "current_training_plan:";
     private static final long CACHE_TTL_MINUTES = 30;
 
     // ==================== 写操作：Cache Aside + MQ ====================
@@ -39,12 +46,16 @@ public class TrainingPlanServiceImpl implements TrainingPlanService {
         plan.setUpdateTime(new Date());
         // 1. 写DB
         trainingPlanMapper.insert(plan);
-        // 2. 删除用户计划列表缓存（Cache Aside：先更新DB再删缓存）
+        // 2. 更新当前训练计划缓存（新创建的计划作为当前计划）
+        cacheCurrentPlan(plan.getUserId(), plan.getId());
+        // 3. 删除用户计划列表缓存（Cache Aside：先更新DB再删缓存）
         evictCache(CACHE_PLANS_USER + plan.getUserId());
-        // 3. 发送MQ消息（异步通知其他服务）
+        // 4. 发送MQ消息（异步通知其他服务）
         sendMq(() -> mqProducer.sendPlanGeneratedMessage(plan.getId(), plan.getUserId()));
-        // 4. 将新plan加入布隆过滤器
+        // 5. 将新plan及用户相关key加入布隆过滤器
         addToBloom(CACHE_PLAN + plan.getId());
+        addToBloom(CACHE_PLANS_USER + plan.getUserId());
+        addToBloom(CACHE_PLANS_USER + plan.getUserId() + ":current");
     }
 
     @Log("Update training plan")
@@ -71,7 +82,9 @@ public class TrainingPlanServiceImpl implements TrainingPlanService {
         // 2. 删除缓存
         evictCache(CACHE_PLAN + id);
         evictCache(CACHE_PLANS_USER + plan.getUserId());
-        // 3. 发送MQ消息
+        // 3. 如果删除的是当前计划，清除当前计划缓存
+        evictCurrentPlanCache(plan.getUserId());
+        // 4. 发送MQ消息
         sendMq(() -> mqProducer.sendPlanDeletedMessage(id, plan.getUserId()));
     }
 
@@ -127,13 +140,20 @@ public class TrainingPlanServiceImpl implements TrainingPlanService {
 
     @Override
     public List<TrainingPlan> getPlansByTrainer(Long trainerId) {
-        // 教练看到的计划列表实时性要求高，不缓存
-        return trainingPlanMapper.findByTrainerId(trainerId);
+        Result<List<Long>> result = userFeignClient.getStudentIdsByTrainerId(trainerId);
+        if (result == null || result.getData() == null || result.getData().isEmpty()) {
+            return Collections.emptyList();
+        }
+        return trainingPlanMapper.findByUserIds(result.getData());
     }
 
     @Override
     public List<TrainingPlan> searchPlansByTrainer(Long trainerId, String keyword) {
-        return trainingPlanMapper.searchByTrainerIdAndKeyword(trainerId, keyword);
+        Result<List<Long>> result = userFeignClient.getStudentIdsByTrainerId(trainerId);
+        if (result == null || result.getData() == null || result.getData().isEmpty()) {
+            return Collections.emptyList();
+        }
+        return trainingPlanMapper.searchByUserIdsAndKeyword(result.getData(), keyword);
     }
 
     // ==================== 内部辅助 ====================
@@ -158,6 +178,24 @@ public class TrainingPlanServiceImpl implements TrainingPlanService {
                 // MQ发送失败不影响主流程
                 System.err.println("MQ send failed: " + e.getMessage());
             }
+        }
+    }
+
+    /**
+     * 缓存当前训练计划
+     */
+    private void cacheCurrentPlan(Long userId, Long planId) {
+        if (cacheUtil != null) {
+            cacheUtil.set(CACHE_CURRENT_PLAN + userId, planId, 30, java.util.concurrent.TimeUnit.DAYS);
+        }
+    }
+
+    /**
+     * 清除当前训练计划缓存
+     */
+    private void evictCurrentPlanCache(Long userId) {
+        if (cacheUtil != null) {
+            cacheUtil.evictCache(CACHE_CURRENT_PLAN + userId);
         }
     }
 }
